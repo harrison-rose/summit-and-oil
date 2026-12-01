@@ -155,7 +155,7 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 5. **Done.** Images 01–03, using the first rooms (living-sage-01, hallway-sage-01), reviewed.
 6. **Done.** `process.py` end to end, the inbox move, `index.csv` and `status.py`. 001-alpine-valley processed.
 7. **Done.** The `/process-design` command, `listing.md` and `check_listing.py`. 001-alpine-valley's listing passes.
-8. README: setup, the one command, model choice, how to add a room, status updates and backups.
+8. **Done.** README: setup, the one command, model choice, how to add a room, status updates and backups.
 9. ComfyUI setup, `comfy.py` and `generate_rooms.py`. **You review the first rooms.**
 10. Listing text written automatically by `claude -p` inside `process.py`.
 11. `review.py`: the review page with both queues.
