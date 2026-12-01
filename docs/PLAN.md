@@ -112,7 +112,7 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 
 **6. Listing text.** Written by Claude from the painting and its listing images. First as the `/process-design` slash command (`.claude/commands/process-design.md`), later run automatically by `process.py` with `claude -p` (uses your Claude subscription, no API key):
 1. Look at the painting and listing images and check the room choice.
-2. Write `listing.md`:
+2. Write `listing.md` in a fixed format that later steps read: a `## Title` line, a `## Tags` list (one `- tag` per line) and a `## Description`. The rules (lengths, required wording, banned words, disclosures per source type) live in `config.toml` `[listing]`, so the checker and the writer share them.
    - Title (140 characters or fewer, keyword-led, e.g. "Alpine Valley Oil Painting Print, Mountain Wall Art...").
    - Exactly 13 tags, each 20 characters or fewer.
    - A description covering:
@@ -122,7 +122,7 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
      - delivery: "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days)", UK only
      - "Print only, no physical painting."
      - the disclosure that matches the design's source (see step 10).
-3. Run `check_listing.py`. It checks the title length, that there are exactly 13 tags of 20 characters or fewer, that the right disclosure and the delivery wording are present, and fails if it finds "£" or "Royal Mail".
+3. Run `check_listing.py` (all designs with a `listing.md`, or `check_listing.py 001`). It checks the title length, that there are exactly 13 tags of 20 characters or fewer, that the right disclosure for the design's source type, the delivery wording, the sizes in cm, matte paper, the frame wording and "Print only, no physical painting." are present (dashes and × may be typed as hyphens and x), and fails if it finds "£", "GBP" or "Royal Mail", or if the source type has no approved disclosure yet.
 
 **7. Local image generation (ComfyUI).** ComfyUI is installed once (portable Windows build) and runs on the RTX 3070 Ti. `pipeline/comfy.py` talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/`, and collects the images. Models: an SDXL photoreal model for rooms, and an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet for paintings. Settings live in `config.toml` so every image has the same house style.
 
@@ -154,7 +154,7 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 4. **Done.** Images 04–09 (no rooms needed), reviewed.
 5. **Done.** Images 01–03, using the first rooms (living-sage-01, hallway-sage-01), reviewed.
 6. **Done.** `process.py` end to end, the inbox move, `index.csv` and `status.py`. 001-alpine-valley processed.
-7. The `/process-design` command, `listing.md` and `check_listing.py`.
+7. **Done.** The `/process-design` command, `listing.md` and `check_listing.py`. 001-alpine-valley's listing passes.
 8. README: setup, the one command, model choice, how to add a room, status updates and backups.
 9. ComfyUI setup, `comfy.py` and `generate_rooms.py`. **You review the first rooms.**
 10. Listing text written automatically by `claude -p` inside `process.py`.

@@ -51,3 +51,27 @@ grey = "#4A5558"
 ochre = "#B06A2C"
 heading_font = "assets/fonts/CormorantGaramond[wght].ttf"
 label_font = "assets/fonts/Inter[opsz,wght].ttf"
+
+[listing]
+title_max = 140
+tag_count = 13
+tag_max = 20
+# exact wording that must appear in every description (dashes and the x in sizes may vary)
+required = [
+  "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days)",
+  "Print only, no physical painting.",
+  "A4 (21 × 29.7 cm)",
+  "A3 (29.7 × 42 cm)",
+  "A2 (42 × 59.4 cm)",
+  "matte paper",
+  "black, white or oak",
+  "plexiglass",
+  "ready to hang",
+  "UK only",
+]
+banned = ["£", "GBP", "Royal Mail"]
+
+# AI disclosure per source type (index.csv source_type). Only approved wording goes here;
+# the generator's wordings (cc0_photo, own_photo, prompt) are added once you approve them (build step 13).
+[listing.disclosures]
+manual = "An AI-assisted digital artwork created from a landscape photograph, refined through several rounds of edits. Not hand-painted."
