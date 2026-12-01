@@ -1,0 +1,46 @@
+# Summit & Oil pipeline settings
+
+[upscayl]
+bin = 'C:\Program Files\Upscayl\resources\bin\upscayl-bin.exe'
+models_dir = 'C:\Program Files\Upscayl\resources\models'
+model = "high-fidelity-4x"   # chosen with --compare-models
+compare_models = ["digital-art-4x", "high-fidelity-4x", "remacri-4x", "ultramix-balanced-4x"]
+scale = 4
+
+[print]
+dpi = 300
+jpg_quality = 95
+min_effective_dpi = 200
+# long x short side in pixels at 300 DPI (swapped automatically for portrait)
+sizes = { A4 = [3508, 2480], A3 = [4961, 3508], A2 = [7016, 4961] }
+# paper sizes in cm (short x long), used for labels, size guide and listing text
+paper_cm = { A4 = [21.0, 29.7], A3 = [29.7, 42.0], A2 = [42.0, 59.4] }
+
+[listing_images]
+width = 2800
+height = 2100
+jpg_quality = 88
+max_mb = 5
+
+[frames]
+material = "pine"
+colours = ["black", "white", "oak"]
+moulding_mm = 12     # PrintShrimp: 10-14 mm wide
+depth_mm = 22        # PrintShrimp: 20-25 mm deep
+mount_mm = 0         # 0 = no mount, print runs edge to edge
+
+[rooms]
+max_ratio_error = 0.03   # reject/crop frame openings more than 3% off 1.414
+
+# Reference only: NOT used in listing.md descriptions
+[prices_gbp]
+unframed = { A4 = 17, A3 = 20, A2 = 28 }
+framed = { A4 = 39, A3 = 55, A2 = 79 }
+
+[brand]
+cream = "#F5F1E8"
+slate = "#1F2A2E"
+grey = "#4A5558"
+ochre = "#B06A2C"
+heading_font = "assets/fonts/CormorantGaramond[wght].ttf"
+label_font = "assets/fonts/Inter[opsz,wght].ttf"
