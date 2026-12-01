@@ -1,0 +1,307 @@
+"""Room library: rooms.json, palettes, and drawing a framed painting into a room.
+
+A room is a straight-on photo of an empty wall. Each room stores where the print hangs:
+a box in room-image pixels with the exact A ratio, one for landscape and/or one for portrait.
+The frame is drawn around that box by frames.py.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from . import ROOT
+from .frames import make_frame, place_on_wall
+from .printfiles import A_RATIO, a_ratio_crop
+
+ROOMS_DIR = ROOT / "assets" / "rooms"
+ROOMS_JSON = ROOMS_DIR / "rooms.json"
+ROOM_TYPES = ["living", "bedroom", "hallway", "office", "other"]
+LISTING_RATIO = 4 / 3
+
+
+@dataclass
+class Placement:
+    """The print area (inside the frame) in room-image pixels."""
+    x: int
+    y: int
+    w: int
+    h: int
+
+    @property
+    def orientation(self) -> str:
+        return "portrait" if self.h > self.w else "landscape"
+
+    def as_box(self) -> tuple[int, int, int, int]:
+        return self.x, self.y, self.x + self.w, self.y + self.h
+
+
+@dataclass
+class Room:
+    id: str
+    file: str                      # relative to assets/rooms/
+    type: str
+    tags: list[str] = field(default_factory=list)
+    palette: list[list[int]] = field(default_factory=list)
+    landscape: Placement | None = None
+    portrait: Placement | None = None
+    furniture: list[int] | None = None     # [x0, x1, top] of the furniture below the wall, room pixels
+
+    @property
+    def path(self) -> Path:
+        return ROOMS_DIR / self.file
+
+    def placement(self, orientation: str) -> Placement | None:
+        return self.portrait if orientation == "portrait" else self.landscape
+
+
+# ---------- rooms.json ----------
+
+def load_rooms(path: Path = ROOMS_JSON) -> list[Room]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rooms = []
+    for r in data.get("rooms", []):
+        for key in ("landscape", "portrait"):
+            if r.get(key):
+                r[key] = Placement(**r[key])
+        rooms.append(Room(**r))
+    return rooms
+
+
+def save_room(room: Room, path: Path = ROOMS_JSON) -> None:
+    """Add the room, replacing any existing room with the same id."""
+    rooms = [r for r in load_rooms(path) if r.id != room.id] + [room]
+    rooms.sort(key=lambda r: r.id)
+    data = {"rooms": [asdict(r) for r in rooms]}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+# ---------- geometry ----------
+
+def a_ratio_size(width: float, orientation: str) -> tuple[int, int]:
+    """Print-area size from its width, locked to the A ratio."""
+    w = int(round(width))
+    h = int(round(w / A_RATIO)) if orientation == "landscape" else int(round(w * A_RATIO))
+    return w, h
+
+
+def placement_from_drag(p0: tuple[int, int], p1: tuple[int, int], orientation: str) -> Placement:
+    """A-ratio box from a mouse drag: the drag's width sets the size, p0 is the anchor corner."""
+    w, h = a_ratio_size(max(abs(p1[0] - p0[0]), 4), orientation)
+    x = p0[0] if p1[0] >= p0[0] else p0[0] - w
+    y = p0[1] if p1[1] >= p0[1] else p0[1] - h
+    return Placement(x, y, w, h)
+
+
+def scale_mm(placement: Placement, cfg: dict) -> float:
+    """Pixels per mm, from the print area being the configured paper size."""
+    paper_long_mm = max(cfg["print"]["paper_cm"][cfg["rooms"]["frame_size"]]) * 10
+    return max(placement.w, placement.h) / paper_long_mm
+
+
+def frame_box(placement: Placement, cfg: dict) -> tuple[int, int, int, int]:
+    """Outer edge of the frame (moulding + mount) in room pixels."""
+    px = scale_mm(placement, cfg)
+    border = round((cfg["frames"]["moulding_mm"] + cfg["frames"]["mount_mm"]) * px)
+    x0, y0, x1, y1 = placement.as_box()
+    return x0 - border, y0 - border, x1 + border, y1 + border
+
+
+def px_per_cm_from_furniture(furniture: list[int] | None, room_type: str, cfg: dict) -> float | None:
+    if not furniture:
+        return None
+    widths = cfg["rooms"]["furniture_width_cm"]
+    return (furniture[1] - furniture[0]) / widths.get(room_type, widths["other"])
+
+
+def check_placement(placement: Placement, room_size: tuple[int, int], cfg: dict,
+                    furniture: list[int] | None = None, room_type: str = "other") -> list[str]:
+    """Problems with a placement: off the image, not fitting a 4:3 listing crop, or a
+    size that looks wrong next to the furniture (customers judge the print size from it)."""
+    problems = []
+    scale = px_per_cm_from_furniture(furniture, room_type, cfg)
+    if scale:
+        paper = cfg["rooms"]["frame_size"]
+        real_cm = max(placement.w, placement.h) / scale
+        paper_cm = max(cfg["print"]["paper_cm"][paper])
+        if not 0.75 <= real_cm / paper_cm <= 1.33:
+            problems.append(f"next to the furniture the print looks about {real_cm:.0f} cm long; "
+                            f"{paper} is {paper_cm:.0f} cm (press a for a suggested size)")
+    W, H = room_size
+    x0, y0, x1, y1 = frame_box(placement, cfg)
+    depth = cfg["frames"]["depth_mm"] * scale_mm(placement, cfg)
+    if x0 < 0 or y0 < 0 or x1 > W or y1 + depth > H:
+        problems.append("the frame runs off the edge of the room image")
+    crop_w = min(W, H * LISTING_RATIO)
+    crop_h = min(H, W / LISTING_RATIO)
+    if (x1 - x0) > crop_w * 0.92 or (y1 - y0) > crop_h * 0.92:
+        problems.append("the frame is too big to fit a 4:3 listing image with some wall around it")
+    return problems
+
+
+# ---------- automatic placement ----------
+
+def _analyse(img: Image.Image, width: int = 800):
+    """Grey copy at a working size, its texture map, and long horizontal edge runs per row."""
+    s = width / img.width
+    grey = np.asarray(img.convert("L").resize((width, max(round(img.height * s), 1)), Image.BILINEAR),
+                      dtype=np.float32)
+    grey = cv2.GaussianBlur(grey, (5, 5), 0)
+    dx = cv2.Sobel(grey, cv2.CV_32F, 1, 0, ksize=3)
+    dy = cv2.Sobel(grey, cv2.CV_32F, 0, 1, ksize=3)
+    texture = cv2.blur(np.hypot(dx, dy), (9, 9))
+    # horizontal edges: strong vertical gradient, with small gaps bridged
+    ady = np.abs(dy)
+    strong = (ady > max(np.percentile(ady, 92), 6.0)).astype(np.uint8)
+    strong = cv2.dilate(strong, np.ones((3, 15), np.uint8))
+    return s, texture, strong
+
+
+def _longest_run(row: np.ndarray) -> tuple[int, int]:
+    best, start, best_span = 0, None, (0, 0)
+    for i, v in enumerate(np.append(row, 0)):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            if i - start > best:
+                best, best_span = i - start, (start, i)
+            start = None
+    return best_span
+
+
+def detect_furniture(img: Image.Image) -> tuple[list[int] | None, int | None]:
+    """Find the furniture top below the wall: the highest long horizontal edge in the
+    lower part of the image that is not a full-width line. Also returns the lowest
+    full-width line above the furniture (dado rail / panelling top), if any.
+    Results in room pixels: ([x0, x1, top] or None, rail_y or None)."""
+    s, _texture, strong = _analyse(img)
+    h, w = strong.shape
+    band = max(h // 100, 2)       # look at a few rows at once: real edges are not one pixel row
+    runs = []
+    for y in range(int(h * 0.35), int(h * 0.92)):
+        rows = strong[max(y - band, 0):y + band + 1].max(0)
+        runs.append((y, *_longest_run(rows)))
+    furniture, rail = None, None
+    for i, (y, x0, x1) in enumerate(runs):
+        length = x1 - x0
+        if length >= 0.85 * w:
+            rail = y              # a wall-wide line (dado rail, panelling) above the furniture
+            continue
+        if length >= 0.18 * w:
+            # the top edge is often broken by objects standing on it: take the widest run
+            # within a short distance below the first hit, but keep the first hit's height
+            near = [r for r in runs[i:i + max(int(h * 0.012), 3)] if r[2] - r[1] < 0.85 * w]
+            _, nx0, nx1 = max(near, key=lambda r: r[2] - r[1])
+            furniture = [nx0, nx1, y]
+            break
+    to_room = lambda v: int(round(v / s))  # noqa: E731
+    return ([to_room(v) for v in furniture] if furniture else None,
+            to_room(rail) if rail is not None else None)
+
+
+def suggest_placement(img: Image.Image, orientation: str, room_type: str, cfg: dict
+                      ) -> tuple[Placement | None, list[int] | None, str]:
+    """Suggest where an A-ratio print hangs: centred over the furniture, a realistic size for
+    the configured paper, about 20 cm above it, on plain wall. Returns (placement, furniture, note)."""
+    s, texture, _strong = _analyse(img)
+    h, w = texture.shape
+    furniture, rail = detect_furniture(img)
+    paper_cm = cfg["print"]["paper_cm"][cfg["rooms"]["frame_size"]]
+    print_w_cm, print_h_cm = (max(paper_cm), min(paper_cm)) if orientation == "landscape" else paper_cm
+    border_cm = cfg["frames"]["moulding_mm"] / 10 + cfg["frames"]["mount_mm"] / 10
+
+    if furniture:
+        px_cm = px_per_cm_from_furniture(furniture, room_type, cfg) * s     # working-size px per cm
+        cx = (furniture[0] + furniture[1]) / 2 * s
+        ref_top = furniture[2] * s
+        if rail is not None and rail * s < ref_top:
+            ref_top = rail * s       # hang above the panelling, not just the furniture
+        note = (f"furniture found, assumed {cfg['rooms']['furniture_width_cm'].get(room_type, 150)} cm wide "
+                f"({room_type})")
+    else:
+        px_cm = w / cfg["rooms"]["fallback_wall_width_cm"]
+        cx, ref_top = w / 2, h * 0.72
+        note = "no furniture found: size guessed from the image width"
+
+    pw, ph = print_w_cm * px_cm, print_h_cm * px_cm
+    b = border_cm * px_cm
+    plain_limit = max(4.0, float(np.percentile(texture, 30)) * 2.5)
+    plain = texture < plain_limit
+    margin = 1.5 * px_cm      # clearance around the frame (the texture blur adds about 2 cm more)
+
+    best, best_score = None, None
+    for lift_cm in np.arange(15, 70, 2.5):              # gap between furniture and frame bottom
+        bottom = ref_top - lift_cm * px_cm
+        top = bottom - ph - 2 * b
+        if top - margin < h * 0.03:
+            break
+        for dx_cm in np.arange(-40, 40.1, 2.5):
+            left = cx + dx_cm * px_cm - pw / 2 - b
+            right = left + pw + 2 * b
+            if left - margin < 0 or right + margin > w:
+                continue
+            box = plain[int(top - margin):int(bottom + margin), int(left - margin):int(right + margin)]
+            plain_frac = box.mean() if box.size else 0
+            # 97% plain counts as clear: faint wall texture must not push the frame off-centre
+            score = abs(dx_cm) * 1.0 + abs(lift_cm - 20) * 1.5 + max(0.0, 0.97 - plain_frac) * 1000
+            if best_score is None or score < best_score:
+                best_score, best = score, (left + b, top + b, plain_frac)
+    if best is None:
+        return None, furniture, note + "; no room for the frame on the wall"
+    x, y, plain_frac = best
+    pw_room, _ = a_ratio_size(pw / s, orientation)
+    placement = Placement(int(round(x / s)), int(round(y / s)), *a_ratio_size(pw_room, orientation))
+    if plain_frac < 0.97:
+        note += "; the wall behind the frame is not completely plain, check it"
+    return placement, furniture, note
+
+
+# ---------- palette ----------
+
+def palette(img: Image.Image, k: int = 5, exclude: tuple[int, int, int, int] | None = None) -> list[list[int]]:
+    """k dominant colours (k-means), most common first. exclude = a box to ignore."""
+    small = img.convert("RGB")
+    scale = 200 / max(small.size)
+    small = small.resize((max(int(small.width * scale), 1), max(int(small.height * scale), 1)), Image.BILINEAR)
+    arr = np.asarray(small, dtype=np.float32)
+    keep = np.ones(arr.shape[:2], dtype=bool)
+    if exclude:
+        x0, y0, x1, y1 = (int(v * scale) for v in exclude)
+        keep[max(y0, 0):max(y1, 0), max(x0, 0):max(x1, 0)] = False
+    pixels = arr[keep].reshape(-1, 3)
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
+    cv2.setRNGSeed(0)
+    _, labels, centres = cv2.kmeans(pixels, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+    counts = np.bincount(labels.ravel(), minlength=k)
+    order = np.argsort(-counts)
+    return [[int(round(c)) for c in centres[i]] for i in order]
+
+
+# ---------- rendering ----------
+
+def render_in_room(room_img: Image.Image, painting: Image.Image, placement: Placement, colour: str,
+                   cfg: dict, seed: int = 0) -> Image.Image:
+    """The room with the painting framed where the placement says. Returns RGB at room size.
+
+    The painting is A-ratio centre-cropped (same as the print files) and only resized.
+    """
+    art = a_ratio_crop(painting.convert("RGB"))
+    portrait_art = art.height > art.width
+    if portrait_art != (placement.orientation == "portrait"):
+        raise ValueError(f"{placement.orientation} placement used for a "
+                         f"{'portrait' if portrait_art else 'landscape'} painting")
+    px = scale_mm(placement, cfg)
+    art = art.resize((placement.w, placement.h), Image.LANCZOS)
+    moulding = cfg["frames"]["moulding_mm"] * px
+    mount = round(cfg["frames"]["mount_mm"] * px)
+    framed = make_frame(art, colour, moulding, mount_px=mount, seed=seed)
+    border = (framed.width - placement.w) // 2
+    return place_on_wall(room_img, framed, (placement.x - border, placement.y - border),
+                         depth_px=cfg["frames"]["depth_mm"] * px)

@@ -1,57 +1,57 @@
-# ChatGPT room prompts
+# Room prompts: empty walls
 
-Each prompt below is complete. Paste one prompt into ChatGPT image generation per room.
+Rooms are photos of an **empty wall above furniture, with no picture frame**. The pipeline draws the frame itself (black, white or oak pine, 12 mm moulding, exact A-paper ratio), so any room works with any painting and any frame colour.
 
-After generating, save each image to `assets/rooms/landscape/` (or `portrait/`) with a descriptive name. Then mark the frame with:
+**How to use (by hand, until the local generator in build step 9):**
+- Use Google Gemini (free) or any image tool you have.
+- Copy only the text inside a grey code box. Headings and notes are for you; don't paste them.
+- **Don't attach a painting.** The pipeline puts your painting in by code, so customers see its real pixels.
+- Start a **new chat for each room**, so one room's style doesn't carry into the next.
+- Download the image at full size, not a screenshot or preview.
+- Save it in `assets\rooms\` with the name given, then mark where the frame hangs:
 
 ```
-.venv\Scripts\python tools\mark_room.py assets\rooms\landscape\<file>.png
+.venv\Scripts\python tools\mark_room.py assets\rooms\<file>.png
 ```
 
-The helper checks the opening is within 3% of the A-paper ratio (1.414). If it's off, regenerate or let the helper crop the opening.
-
-Tips: if ChatGPT puts artwork in the frame, angles the camera, or adds a white mount, reply "regenerate: keep the frame completely empty pale grey, camera dead straight-on, no mount".
+**If it goes wrong:** if the tool adds a picture, frame, mirror or TV to the wall, reply: "Regenerate: the wall above the furniture must be completely empty and plain, nothing hanging on it, camera dead straight-on."
 
 ---
 
-## Palette 1: alpine valley (`sage-oak-warm`, `alpine`, `green-gold`)
+## Mood: sage-oak-warm (`sage-oak-warm`, `alpine`, `green-gold`)
 
-Based on 001-alpine-valley: cerulean sky into warm gold, snow white with lavender-blue shadows, olive and moss green, deep pine green, ochre light, stone grey, small violet and yellow accents. The rooms stay muted so the painting is the hero.
+Suits the alpine valley: cerulean sky into warm gold, snow white with lavender-blue shadows, olive and moss green, deep pine green, ochre light, stone grey. The rooms stay muted so the painting is the hero.
 
-### 1. Living room (hero), black frame
+### 1. Living room (hero)
 
-Save as `living-sage-black-01.png`.
-
-```
-Photorealistic interior photograph, 3:2 landscape image, of a calm Scandinavian-meets-cottage living room. Warm cream plaster wall with a slight sage-green undertone. Below the frame, a low oak sideboard with a stoneware vase of dried grasses off to one side and a small stack of books. To one side, the edge of a moss-green linen sofa with an ochre/mustard cushion and a dusty cornflower-blue wool throw. Light oak floor, natural jute rug. Muted, earthy, sunlit late-afternoon mood.
-
-Camera faces the wall perfectly straight-on at the frame's height, with no tilt or angle, so the frame is a perfect rectangle. One empty picture frame hangs on the wall in LANDSCAPE orientation. Its outer proportions are about 1.414 wide to 1 tall (A-paper ratio). Thin, simple, flat matte BLACK moulding about 12 mm wide. NO mount or white border. Behind the glass is a completely blank, flat, evenly lit pale grey surface: no artwork, no pattern, no reflections or glare. Nothing overlaps the frame (no plants, lamps or furniture in front of it). The frame fills about 30-40% of the image width and sits above the furniture. Soft natural daylight from the side. No people, no text, no logos.
-```
-
-### 2. Bedroom, oak frame
-
-Save as `bedroom-olive-oak-01.png`.
+Save as `living-sage-01.png`.
 
 ```
-Photorealistic interior photograph, 3:2 landscape image, of a serene bedroom. Soft warm-white wall. Below the frame, the top of an upholstered headboard in deep olive green. Bedding in oatmeal linen with a pale lavender-grey throw and one mustard cushion. A small oak bedside table at the edge of the image with a ceramic lamp (not overlapping the frame). Golden-hour light.
+Photorealistic interior photograph, 4:3 landscape image, of a calm Scandinavian-meets-cottage living room. Warm cream plaster wall with a slight sage-green undertone. A low oak sideboard against the wall with a stoneware vase of dried grasses at one end and a small stack of books at the other. To one side, the edge of a moss-green linen sofa with an ochre/mustard cushion and a dusty cornflower-blue wool throw. Light oak floor, natural jute rug. Muted, earthy, sunlit late-afternoon mood.
 
-Camera faces the wall perfectly straight-on at the frame's height, with no tilt or angle, so the frame is a perfect rectangle. One empty picture frame hangs on the wall in LANDSCAPE orientation. Its outer proportions are about 1.414 wide to 1 tall (A-paper ratio). Thin, simple, flat natural OAK moulding about 12 mm wide. NO mount or white border. Behind the glass is a completely blank, flat, evenly lit pale grey surface: no artwork, no pattern, no reflections or glare. Nothing overlaps the frame. The frame fills about 30-40% of the image width and sits above the bed. Soft natural daylight from the side. No people, no text, no logos.
+The camera faces the wall perfectly straight-on at about chest height, with no tilt or angle, like an architectural elevation photo. The wall above the sideboard is completely EMPTY and plain: no pictures, frames, mirrors, shelves, TV, lamps or plants on or in front of it. That empty wall area fills about the middle half of the image width, with space above it. Soft natural daylight from the side. No people, no text, no logos.
 ```
 
-### 3. Hallway, white frame
+### 2. Bedroom
 
-Save as `hallway-sage-white-01.png`.
-
-```
-Photorealistic interior photograph, 3:2 landscape image, of a bright entrance hallway. Upper wall painted pale stone grey, lower half wood panelling in muted sage green. Below the frame, a narrow oak console with a small brass dish and a sprig of eucalyptus in a glass jar. Pale stone floor. Morning light.
-
-Camera faces the wall perfectly straight-on at the frame's height, with no tilt or angle, so the frame is a perfect rectangle. One empty picture frame hangs on the wall in LANDSCAPE orientation. Its outer proportions are about 1.414 wide to 1 tall (A-paper ratio). Thin, simple, flat matte WHITE moulding about 12 mm wide. NO mount or white border. Behind the glass is a completely blank, flat, evenly lit pale grey surface: no artwork, no pattern, no reflections or glare. Nothing overlaps the frame. The frame fills about 30-40% of the image width and sits above the console. Soft natural daylight from the side. No people, no text, no logos.
-```
-
-### 4. Portrait version (for later portrait designs)
-
-Use any of the room descriptions above, but replace the frame paragraph with this one. Save the result in `assets/rooms/portrait/`.
+Save as `bedroom-olive-01.png`.
 
 ```
-Photorealistic interior photograph, 2:3 PORTRAIT image. Camera faces the wall perfectly straight-on at the frame's height, with no tilt or angle, so the frame is a perfect rectangle. One empty picture frame hangs on the wall in PORTRAIT orientation. Its outer proportions are about 1 wide to 1.414 tall (A-paper ratio). Thin, simple, flat moulding about 12 mm wide. NO mount or white border. Behind the glass is a completely blank, flat, evenly lit pale grey surface: no artwork, no pattern, no reflections or glare. Nothing overlaps the frame. The frame fills about 35-45% of the image width. Soft natural daylight from the side. No people, no text, no logos.
+Photorealistic interior photograph, 4:3 landscape image, of a serene bedroom. Soft warm-white wall. The top of an upholstered headboard in deep olive green against the wall. Bedding in oatmeal linen with a pale lavender-grey throw and one mustard cushion. A small oak bedside table at the edge of the image with a ceramic lamp. Golden-hour light.
+
+The camera faces the wall perfectly straight-on at about chest height, with no tilt or angle, like an architectural elevation photo. The wall above the headboard is completely EMPTY and plain: no pictures, frames, mirrors, shelves, lamps or plants on or in front of it. That empty wall area fills about the middle half of the image width, with space above it. Soft natural daylight from the side. No people, no text, no logos.
 ```
+
+### 3. Hallway
+
+Save as `hallway-sage-01.png`.
+
+```
+Photorealistic interior photograph, 4:3 landscape image, of a bright entrance hallway. Upper wall painted pale stone grey, lower half wood panelling in muted sage green. A narrow oak console against the wall with a small brass dish and a sprig of eucalyptus in a glass jar. Pale stone floor. Morning light.
+
+The camera faces the wall perfectly straight-on at about chest height, with no tilt or angle, like an architectural elevation photo. The plain grey upper wall above the console is completely EMPTY: no pictures, frames, mirrors, hooks, shelves or plants on or in front of it. That empty wall area fills about the middle half of the image width, with space above it. Soft natural daylight from the side. No people, no text, no logos.
+```
+
+## Portrait paintings
+
+No separate rooms are needed. When marking a room, press `o` in `mark_room.py` to add a portrait placement as well; it needs a taller empty wall area, which the prompts above leave room for.

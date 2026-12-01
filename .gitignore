@@ -6,6 +6,12 @@ assets/rooms/**/*.png
 assets/rooms/**/*.jpg
 assets/rooms/**/*.jpeg
 assets/rooms/**/*.webp
+assets/rooms/**/*.jfif
+sources/photos/**/*.png
+sources/photos/**/*.jpg
+sources/photos/**/*.jpeg
+sources/photos/**/*.webp
+sources/photos/**/*.jfif
 
 # Python
 .venv/

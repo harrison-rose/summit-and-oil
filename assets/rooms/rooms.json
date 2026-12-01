@@ -1,0 +1,53 @@
+{
+  "rooms": [
+    {
+      "id": "living-sage-01",
+      "file": "living-sage-01.png",
+      "type": "living",
+      "tags": [
+        "sage-oak-warm",
+        "alpine",
+        "green-gold"
+      ],
+      "palette": [
+        [
+          179,
+          166,
+          137
+        ],
+        [
+          204,
+          197,
+          177
+        ],
+        [
+          154,
+          133,
+          100
+        ],
+        [
+          127,
+          98,
+          61
+        ],
+        [
+          55,
+          43,
+          23
+        ]
+      ],
+      "landscape": {
+        "x": 1578,
+        "y": 1009,
+        "w": 534,
+        "h": 378
+      },
+      "portrait": null,
+      "furniture": [
+        901,
+        2430,
+        1577
+      ]
+    }
+  ]
+}

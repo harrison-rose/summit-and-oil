@@ -1,88 +1,118 @@
 # Summit & Oil: design processing pipeline
 
 ## Context
-The Etsy print shop needs a repeatable pipeline. You drop a finished AI-assisted oil-style painting into `inbox/` and run one command. It produces upscaled sources, PrintShrimp print files, 7 Etsy listing images that show the painting exactly, and a `listing.md`. Everything is tracked in a master `designs/` folder and `designs/index.csv`. The project folder `C:\Dev\summit-and-oil` is empty, so everything here is new.
+The Etsy print shop needs a pipeline that can produce lots of listings with as little manual work as possible. The long-run flow is:
 
-**What I found on your PC**
-- Upscayl CLI: `C:\Program Files\Upscayl\resources\bin\upscayl-bin.exe`, with models in `...\resources\models\`: digital-art, high-fidelity, remacri, ultramix-balanced, ultrasharp, upscayl-standard and upscayl-lite (all 4x).
-- **Python is not installed.** Only the Store shortcut exists. You will run `winget install Python.Python.3.12` once.
-- The first painting is at `C:\Dev\investment-app\alpine-valley-oil-ORIGINAL.png` (1536×1024, landscape), which looks like the wrong folder. I'll copy it into `inbox\alpine-valley.png`.
+1. The painting generator turns landscape photos (your own or public domain / CC0) and written theme prompts into oil-style painting candidates, on your own PC.
+2. **You pick the keepers** on a review page. They go into `inbox/`.
+3. One command processes the inbox: upscaled sources, PrintShrimp print files, 9 Etsy listing images that show the painting exactly, and the listing text.
+4. **You approve each finished listing** on the review page, and it is sent to Etsy (as a draft at first).
+
+Everything is tracked in a master `designs/` folder and `designs/index.csv`. You can still drop a painting into `inbox/` by hand at any time; the inbox is the meeting point between the generator and the rest of the pipeline. No paid image APIs are used: all image generation runs locally. Etsy's own API is free to use (normal Etsy listing fees still apply).
+
+**Your PC**
+- Python 3.12 is installed, and the project uses `.venv`.
+- Upscayl CLI: `C:\Program Files\Upscayl\resources\bin\upscayl-bin.exe`, with models in `...\resources\models\`: digital-art, high-fidelity, remacri, ultramix-balanced, ultrasharp, upscayl-standard and upscayl-lite (all 4x). **Chosen model: high-fidelity-4x.**
+- GPU: NVIDIA GeForce RTX 3070 Ti, 8 GB. That runs SDXL models comfortably (about 10–20 s per image) and compressed (quantized) Flux schnell at about a minute per image. Full-size Flux dev is too big for 8 GB and its licence restricts commercial use, so it is not used.
+- The first painting is in `inbox\alpine-valley.png` (1536×1024, landscape).
 
 **Decisions made**
 - Design names come from the filename: `alpine-valley.png` becomes `001-alpine-valley`.
-- Rooms are a reusable library tagged by colour mood. I write ChatGPT prompts only when no room suits a painting.
-- Frames match PrintShrimp's pine frames: 10–14 mm moulding and 20–25 mm deep. Code-drawn frames and the size guide use 12 mm moulding (`frame_moulding_mm = 12`), with a depth shadow based on about 22 mm.
+- Rooms are photos of **empty walls**, with no frame in them. The pipeline draws the frame itself, so the frame is always exactly the A-paper ratio and any room can show any frame colour. Rooms are a reusable library tagged by colour mood.
+- Frames match PrintShrimp's pine frames: 10–14 mm moulding and 20–25 mm deep. All code-drawn frames use 12 mm moulding (`moulding_mm = 12`), with a depth shadow based on about 22 mm.
 - No mount, so the print runs edge to edge. A single `mount_mm = 0` setting in config changes this later.
-- The painting is never stretched in any image.
+- The painting is never stretched or recoloured in any image.
+- Image generation (rooms and paintings) runs locally with ComfyUI. Models must allow commercial use of their output; each model's licence is checked before it is used.
+- Painting sources are a mix: your own photos, public domain / CC0 photos, and prompt-only paintings. The source of every design is recorded, so you can always show where it came from.
+- A person always picks the painting keepers and approves listings. Nothing goes from generator to Etsy unseen. This keeps quality up, keeps the AI disclosure honest, and keeps the shop inside Etsy's rules on AI-assisted, mass-produced items.
+- Etsy publishing starts as **drafts** until you trust it enough for Approve to publish straight away.
 
 ## Folder layout
 ```
 summit-and-oil/
-  .gitignore            designs/, inbox/*, .venv/, __pycache__/, assets/rooms/**/*.png|jpg
-  config.toml           Upscayl path and model, prices (reference only), brand colours,
-                        frame_moulding_mm, mount_mm, Etsy image size
-  requirements.txt      pillow, numpy, opencv-python
+  .gitignore            designs/, inbox/*, sources/photos/**/*.jpg|png, .venv/, __pycache__/,
+                        assets/rooms/**/*.png|jpg, .env
+  .env                  Etsy API keys (never committed)
+  config.toml           Upscayl path and model, prices, brand colours, frame sizes,
+                        Etsy image size, ComfyUI address, generation settings
+  requirements.txt      pillow, numpy, opencv-python (+ later: requests)
   process.py            ONE command: processes everything in inbox/
   status.py             python status.py 001 listed | printshrimp
   check_listing.py      validates listing.md
+  review.py             local review page: pick painting keepers, approve listings
+  generate_rooms.py     generate new empty-wall rooms with ComfyUI
+  generate_paintings.py generate painting candidates from photos / theme prompts
   pipeline/
     upscale.py          Upscayl CLI wrapper + model comparison sheet
     printfiles.py       A-ratio centre-crop, A4/A3/A2 @300 DPI, sRGB, DPI warning
     frames.py           code-drawn black/white/oak pine frames (12 mm moulding), shadows
-    rooms.py            rooms.json loading, colour-mood matching, perspective paste
-    listing_images.py   the 7 images
+    rooms.py            rooms.json loading, colour-mood matching, frame placement
+    listing_images.py   the 9 images
+    listing_text.py     runs `claude -p` to write listing.md
     brand.py            fonts, colours, logo (single-line mountains + ochre sun)
     index.py            designs/index.csv read/write
-  tools/mark_room.py    one-off helper: click 4 corners, ratio check, add tags, saved to rooms.json
+    comfy.py            ComfyUI local HTTP client (queue workflow, fetch images)
+    etsy.py             Etsy Open API v3: draft listing, images, inventory
+  tools/mark_room.py    helper: drag where the frame hangs, add tags, saved to rooms.json
+  workflows/            ComfyUI workflow JSON files (rooms, paintings)
   assets/
     fonts/              Cormorant Garamond + Inter (OFL, plus OFL.txt)
-    rooms/landscape/  rooms/portrait/  rooms/rooms.json (committed)
+    rooms/              room images (gitignored), originals/, rooms.json (committed)
+  sources/
+    photos/own/         your photos
+    photos/cc0/         public domain / CC0 photos, each with a .json sidecar (URL, author, licence)
+    themes.toml         theme prompts for prompt-only paintings (committed)
   docs/
-    PLAN.md             copy of this plan
-    room-prompts.md     ChatGPT room prompts
+    PLAN.md             this plan
+    room-prompts.md     empty-wall room prompts
   inbox/  (.gitkeep)
   designs/
     index.csv
+    _candidates/        painting candidates waiting for you to pick
     001-alpine-valley/
-      source/  original.png, upscaled-4x.png
+      source/  original.png, upscaled-4x.png, provenance.json
       print-files/  A4.jpg A3.jpg A2.jpg
-      listing-images/  01-hero.jpg ... 07-info-card.jpg
+      listing-images/  01-hero.jpg ... 09-info-card.jpg
       listing.md
-      room-prompts.md   (only when no library room fits)
   .claude/commands/process-design.md
   README.md
 ```
-Note: room images are gitignored because they are large. Only `rooms.json` (corners and tags) is committed. Back up `designs/` and `assets/rooms/` separately, for example to OneDrive.
+Note: room images, photos and designs are gitignored because they are large. Only `rooms.json`, `themes.toml` and the photo sidecars are committed. Back up `designs/`, `sources/photos/` and `assets/rooms/` separately, for example to OneDrive.
 
 ## How each step works
 
-**1. Upscale.** `upscayl-bin.exe -i in -o out -s 4 -m <models dir> -n <model> -f png`. On the first run, `python process.py --compare-models` runs digital-art, high-fidelity, remacri and ultramix-balanced. It makes `compare.jpg` with 100% crops of the same textured area side by side. You pick one and it is saved in `config.toml`.
+**1. Upscale.** `upscayl-bin.exe -i in -o out -s 4 -m <models dir> -n <model> -f png`. `python process.py --compare-models` upscales the first inbox image with digital-art, high-fidelity, remacri and ultramix-balanced. It makes `compare.jpg` with 100% crops of the same textured area side by side, and `python process.py --set-model <name>` saves the choice in `config.toml`. The chosen model is high-fidelity-4x.
 
-**2. Print files.** Centre-crop the 4× upscale to 1:1.414. The alpine valley gives 6144×4096 → 5793×4096. Lanczos-resize to A4 3508×2480, A3 4961×3508 and A2 7016×4961 (swapped for portrait). Save as JPG quality 95, sRGB with an ICC profile embedded, at 300 DPI. Effective DPI = crop px ÷ paper inches, and it warns below 200. Alpine valley at A2 is about 249 DPI, which is fine.
+**2. Print files.** Centre-crop the 4× upscale to 1:1.414. The alpine valley gives 6144×4096 → 5793×4096. Lanczos-resize to A4 3508×2480, A3 4961×3508 and A2 7016×4961 (swapped for portrait). Save as JPG quality 95, sRGB with an ICC profile embedded, at 300 DPI. Effective DPI = crop px ÷ paper inches, and it warns below 200. Alpine valley at A2 is about 248 DPI, which is fine.
 
-**3. Listing images.** 2800×2100 (4:3), sRGB JPG quality 88, each about 1–3 MB, well under Etsy's limit. Every image uses the same A-ratio crop as the print files, so customers see exactly what they will get. The painting pixels are only scaled or perspective-warped (both keeping the A ratio), never recoloured. The one exception is a soft frame-edge shadow at the border.
-1. **Hero:** a living-room scene from the library, painting warped into the frame opening (OpenCV `getPerspectiveTransform` + `warpPerspective`, anti-aliased mask).
-2. **Second room:** a bedroom or hallway with a different frame colour from the hero.
-3. **Close-up:** a 1:1-pixel crop of the upscale, taken from the most textured area (highest Laplacian variance). `--closeup x,y` overrides it.
-4. **Frame options:** three code-drawn pine frames (black, white, oak) with 12 mm moulding to scale, on a cream wall. Oak uses procedural grain, and each frame has a depth shadow, with small Inter labels.
-5. **Size guide:** a wall with a sofa silhouette about 200 cm wide, and A4, A3 and A2 frames at true relative scale, including the 12 mm moulding, labelled with size and cm.
-6. **Unframed:** the print on cream with a soft paper shadow.
-7. **Info card:** cream background, logo, and the lines "PRINT ONLY / MATTE PAPER / TRACKED UK DELIVERY / PLEXIGLASS FRAMES, READY TO HANG" in uppercase Cormorant with wide letter-spacing, plus small Inter sub-labels and ochre dividers.
+**3. Listing images.** 2800×2100 (4:3), sRGB JPG quality 88, each about 1–3 MB, well under Etsy's limit. Every image uses the same A-ratio crop as the print files, so customers see exactly what they will get. The painting pixels are only scaled, never recoloured. The one exception is a soft frame-edge shadow at the border.
+1. **Close hero:** the framed print filling about 70% of the image, on the living-room wall from the library (its real colour, light and shadows). Only the room is enlarged; the painting and frame are drawn at full output resolution. This is the search thumbnail, so it shows the print off.
+2. **Room view:** the same room and placement, cropped so the frame fills about 45% of the width, with the furniture visible to show the true size.
+3. **Second room:** a bedroom or hallway, with a different frame colour from the hero.
+4. **Texture close-up:** a 1:1-pixel crop of the upscale, taken from the most textured area (highest Laplacian variance), with a small inset of the whole painting marking where the crop is. `--closeup x,y` overrides the area.
+5. **Corner detail:** a close-up of one frame corner (oak, to show the grain and mitre) with the painting's edge at 1:1 and the depth shadow on the wall.
+6. **Frame options:** three code-drawn pine frames (black, white, oak) with 12 mm moulding to scale, on a cream wall. Oak uses procedural grain, and each frame has a depth shadow, with small Inter labels.
+7. **Size guide:** a wall with a sofa silhouette about 200 cm wide, and A4, A3 and A2 frames at true relative scale, including the 12 mm moulding, labelled with size and cm.
+8. **Unframed:** the print on cream with a soft paper shadow.
+9. **Info card:** cream background, logo, and the lines "PRINT ONLY / MATTE PAPER / TRACKED UK DELIVERY / PLEXIGLASS FRAMES, READY TO HANG" in uppercase Cormorant with wide letter-spacing, plus small Inter sub-labels and ochre dividers.
 
-**4. Rooms.** `python tools/mark_room.py assets/rooms/landscape/x.png` opens an OpenCV window and you click the 4 corners of the opening.
-- **Aspect check:** it measures the opening's ratio (average of the opposite side lengths) against 1.414:1 (or 1:1.414 for portrait). If it's more than 3% off, it warns you and offers to [r]eject the room or [c]rop the opening inward, centred, to the correct ratio.
-- It then shows a live preview with the alpine valley warped in, and you confirm.
-- It asks for the room type, frame colour and mood tags, and saves everything to `rooms.json`.
+**4. Rooms.** Rooms are straight-on photos of an empty wall above furniture (see `docs/room-prompts.md`). `python tools/mark_room.py assets/rooms/x.png` opens an OpenCV window:
+- If the image is smaller than the listing image (2800×2100), it is upscaled with Upscayl first, using `[rooms] upscale_model` (ultrasharp-4x: the painting model, high-fidelity, invents a crazed texture on plain walls). The original is kept in `assets/rooms/originals/`.
+- The window opens with a **suggested placement**. The tool finds the top edge of the furniture below the wall (and any wall-wide dado rail or panelling line), works out the scale from a typical furniture width for the room type (`[rooms] furniture_width_cm`), and places a true-size A2 frame centred over the furniture, about 20 cm above it, on plain wall (it moves sideways or up to avoid decor and its shadows). If no furniture is found it guesses the scale from the image width.
+- You answer: Enter = yes (save), Esc = no (quit without saving), or adjust first. Adjusting: drag a new box (locked to the A ratio, so there is no ratio check to fail), arrow keys nudge, `+`/`-` resize, `a` restores the suggestion, `x` clears. `o` switches between the landscape and portrait placement (a room can hold both; the first switch starts from a suggestion). Closing the window also offers to save.
+- A size check warns, in red, when the print would look more than about a third bigger or smaller than A2 next to the furniture, because customers judge the print size from the room photo.
+- The box is the print area. The frame's 12 mm moulding is drawn around it at the scale of an A2 frame (`[rooms] frame_size`), with a 22 mm depth shadow.
+- The window shows a live preview with a painting framed in place, so you see the real result while dragging.
+- It warns if the frame would not fit inside the 4:3 listing crop.
+- Enter saves the placement, the detected furniture and the room's palette (k-means, 5 colours) to `rooms.json` straight away. It then asks for the room type (living, bedroom, hallway, office, other; guessed from the filename) and mood tags (a few comma-separated words for the room's colours and feel, e.g. `sage-oak-warm, alpine, green-gold`), and updates the room.
 
-When processing, `rooms.py` re-checks the ratio (and refuses rooms outside 3%). It keeps rooms with the right orientation and picks the best match by comparing the painting's k-means palette against each room's tags and stored palette. Hero = living room; image 02 = bedroom or hallway with a different frame colour. The slash command can override the choice with `--rooms id1,id2`.
+When processing, `rooms.py` picks rooms that have a placement for the painting's orientation, and picks the best match by comparing the painting's k-means palette against each room's tags and stored palette. Images 01 and 02 = a living room (the same room and placement, two crops); image 03 = bedroom or hallway. The frame colour is chosen per room (image 03 always differs from 01–02). The slash command can override the choice with `--rooms id1,id2`.
 
-**5. Tracking.** Each processed image moves from `inbox/` into `designs/NNN-name/source/original.*`. A row goes into `index.csv`: number, name, date, orientation, upscale model, status=processed, etsy_url, notes. `status.py` updates the status to listed or printshrimp. If an image fails, it stays in the inbox and the error is reported.
+**5. Tracking.** Each processed image moves from `inbox/` into `designs/NNN-name/source/original.*`, with its `provenance.json` if it has one. A row goes into `index.csv`: number, name, date, orientation, upscale model, source type (own photo, CC0 photo, prompt, manual), status=processed, etsy_listing_id, etsy_url, notes. `status.py` updates the status (approved, draft, listed, printshrimp). If an image fails, it stays in the inbox and the error is reported.
 
-**6. `/process-design` slash command** (`.claude/commands/process-design.md`):
-1. Run `.venv\Scripts\python process.py`.
-2. For each new design, look at the painting and listing images and check the room choice.
-3. If no room suits the painting, write `room-prompts.md`.
-4. Write `listing.md`:
+**6. Listing text.** Written by Claude from the painting and its listing images. First as the `/process-design` slash command (`.claude/commands/process-design.md`), later run automatically by `process.py` with `claude -p` (uses your Claude subscription, no API key):
+1. Look at the painting and listing images and check the room choice.
+2. Write `listing.md`:
    - Title (140 characters or fewer, keyword-led, e.g. "Alpine Valley Oil Painting Print, Mountain Wall Art...").
    - Exactly 13 tags, each 20 characters or fewer.
    - A description covering:
@@ -91,36 +121,58 @@ When processing, `rooms.py` re-checks the ratio (and refuses rooms outside 3%). 
      - frame options: pine frames in black, white or oak with shatter-resistant plexiglass, ready to hang
      - delivery: "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days)", UK only
      - "Print only, no physical painting."
-     - disclosure: "An AI-assisted digital artwork created from a landscape photograph, refined through several rounds of edits. Not hand-painted."
-5. Run `check_listing.py`. It checks the title length, that there are exactly 13 tags of 20 characters or fewer, and that the disclosure and delivery wording are present. It fails if it finds "£".
+     - the disclosure that matches the design's source (see step 10).
+3. Run `check_listing.py`. It checks the title length, that there are exactly 13 tags of 20 characters or fewer, that the right disclosure and the delivery wording are present, and fails if it finds "£" or "Royal Mail".
+
+**7. Local image generation (ComfyUI).** ComfyUI is installed once (portable Windows build) and runs on the RTX 3070 Ti. `pipeline/comfy.py` talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/`, and collects the images. Models: an SDXL photoreal model for rooms, and an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet for paintings. Settings live in `config.toml` so every image has the same house style.
+
+`python generate_rooms.py --type living --mood sage-oak-warm --count 8` generates empty-wall rooms from the prompts in `docs/room-prompts.md`. With the placement suggestion from step 3, adding a generated room is: check the suggestion, press Enter, confirm the tags. When `rooms.py` finds no good palette match for a painting, `process.py` notes it and you can generate rooms for that mood.
+
+**8. Review page.** `python review.py` starts a small local web page in your browser with two queues:
+- **Painting candidates:** a grid per batch. Click the keepers; they move into `inbox/` with their provenance. The rest are deleted after a set number of days.
+- **Finished listings:** the 9 images, title, tags and description, with **Approve**, **Edit text** and **Reject** buttons. Approve sends the listing to Etsy.
+
+**9. Etsy publishing.** `pipeline/etsy.py` uses the Etsy Open API v3. You register a personal app on Etsy's developer site once (it needs approval) and sign in through OAuth; the keys live in `.env`. Approve creates a draft listing (title, description, tags, the 9 images in order, shipping profile, "made to order", "I did", PrintShrimp named as production partner), and sets the size × frame variations with prices from `config.toml`. Prices are used here only, never in the description text. Once trusted, a config switch makes Approve publish straight away. The listing ID and URL are written to `index.csv`.
+
+**10. Painting generator.** `python generate_paintings.py` makes candidates into `designs/_candidates/<batch>/`:
+- **From a photo** in `sources/photos/own/` or `sources/photos/cc0/`: ControlNet (depth + edges) keeps the photo's composition, and the oil style repaints it. CC0 photos need a sidecar `.json` with URL, author and licence, or they are skipped.
+- **From a theme** in `sources/themes.toml` (e.g. Alps, Lake District, Scottish Highlands, seasons), with no photo.
+- It generates about 1216×832 (close to the A ratio), then a second hi-res pass to about 1800 px on the long side, so the 4× upscale gives well over 200 DPI at A2.
+- It makes 10–20 versions per scene and drops weak ones automatically: blurry (low Laplacian variance), near-duplicates of each other or of existing designs (perceptual hash), and ones too close to the source photo.
+- Themes spread output across scenes, so the shop does not fill with near-identical valleys.
+- Every candidate gets a `provenance.json`: source type, photo file and licence (if any), prompt, model, seed and settings.
+- Disclosure wording per source type (to approve before step 10 is built):
+  - Your own work refined by hand: "An AI-assisted digital artwork created from a landscape photograph, refined through several rounds of edits. Not hand-painted."
+  - Generated from a photo, picked by you: "An AI-assisted digital artwork created from a landscape photograph and selected by the artist. Not hand-painted."
+  - Generated from a written prompt, picked by you: "An AI-assisted digital artwork created from the artist's written description and selected by the artist. Not hand-painted."
 
 ## Build order (test each step on alpine valley before moving on)
-0. Copy this plan to `docs/PLAN.md` and the room prompts to `docs/room-prompts.md`. You run `winget install Python.Python.3.12`. I create `.venv` and `requirements.txt`, run `git init` and add `.gitignore`, download the fonts (google/fonts GitHub, OFL), copy the painting to the inbox, and write `config.toml`.
-1. Upscale and model comparison. **You pick a model.**
-2. Print files and DPI check.
-3. `mark_room.py` (with the ratio check) and `rooms.json`. You generate rooms with the prompts below while I build step 4.
-4. Images 03–07. **You review them.**
-5. Images 01–02, using your first rooms. **You review them.**
+0. **Done.** Plan and room prompts in `docs/`, Python 3.12, `.venv`, `requirements.txt`, `git init`, `.gitignore`, fonts (google/fonts GitHub, OFL), the painting in the inbox, `config.toml`.
+1. **Done.** Upscale and model comparison. You picked high-fidelity-4x.
+2. **Done.** Print files and DPI check.
+3. `frames.py` (the code-drawn frames), `rooms.py` (rooms.json, placement), and `mark_room.py` with live preview.
+4. Images 04–09 (no rooms needed). **You review them.**
+5. Images 01–03, using your first rooms. **You review them.**
 6. `process.py` end to end, the inbox move, `index.csv` and `status.py`.
 7. The `/process-design` command, `listing.md` and `check_listing.py`.
 8. README: setup, the one command, model choice, how to add a room, status updates and backups.
+9. ComfyUI setup, `comfy.py` and `generate_rooms.py`. **You review the first rooms.**
+10. Listing text written automatically by `claude -p` inside `process.py`.
+11. `review.py`: the review page with both queues.
+12. Etsy publishing (drafts). **You register the Etsy app.**
+13. Painting generator, provenance and disclosures. **You approve the disclosure wording and the house style.**
 
-## ChatGPT room prompts: alpine valley palette
-Palette: cerulean sky into warm gold, snow white with lavender-blue shadows, olive and moss green, deep pine green, ochre light, stone grey, tiny violet and yellow flower accents. Rooms stay muted so the painting stays the hero. Tags: `sage-oak-warm`, `alpine`, `green-gold`.
-
-Shared rules, pasted into every prompt:
-> Photorealistic interior photograph, 3:2 landscape image. Camera faces the wall perfectly straight-on at the frame's height, with no tilt or angle, so the frame is a perfect rectangle. One empty picture frame hangs on the wall in LANDSCAPE orientation. Its outer proportions are about 1.414 wide to 1 tall (A-paper ratio). Thin, simple, flat pine moulding about 12 mm wide. NO mount or white border. Behind the glass is a completely blank, flat, evenly lit pale grey surface: no artwork, no pattern, no reflections or glare. Nothing overlaps the frame (no plants, lamps or furniture in front of it). The frame fills about 30–40% of the image width and sits above furniture. Soft natural daylight from the side. No people, no text, no logos.
-
-1. **Living room (hero), black frame:** "...a calm Scandinavian-meets-cottage living room. Warm cream plaster wall with a slight sage-green undertone. Below the frame is a low oak sideboard with a stoneware vase of dried grasses off to the side and a small stack of books. To one side, the edge of a moss-green linen sofa with an ochre/mustard cushion and a dusty cornflower-blue wool throw. Light oak floor and a natural jute rug. Muted, earthy, sunlit late-afternoon mood. Thin matte BLACK frame." Tags: living, black.
-2. **Bedroom, oak frame:** "...a serene bedroom. Soft warm-white wall. Below the frame is the top of an upholstered headboard in deep olive green. Bedding in oatmeal linen with a pale lavender-grey throw and one mustard cushion. A small oak bedside table at the edge of the frame with a ceramic lamp (not overlapping the frame). Golden-hour light. Thin natural OAK frame." Tags: bedroom, oak.
-3. **Hallway, white frame:** "...a bright entrance hallway. Upper wall painted pale stone grey, lower half wood panelling in muted sage green. Below the frame is a narrow oak console with a small brass dish and a sprig of eucalyptus in a jar. Pale stone floor. Morning light. Thin matte WHITE frame." Tags: hallway, white.
-
-Optional fourth prompt for portrait designs: the same rules with "PORTRAIT orientation, proportions about 1 wide to 1.414 tall, 2:3 portrait image". Save rooms as `assets/rooms/landscape/living-sage-black-01.png` and so on. Any room whose opening comes out more than 3% off the A ratio is caught by `mark_room.py`.
+Until step 9, rooms can be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
 ## Verification
 - Step 1: `compare.jpg` visually shows texture differences, and the upscale is 6144×4096.
 - Step 2: a Pillow check confirms the exact pixel sizes, DPI=300 and an embedded sRGB profile. The DPI warning is tested with a small dummy image.
-- Step 3: `mark_room.py` warns on a deliberately skewed test quad and crops it correctly.
+- Step 3: on a synthetic wall, the framed painting's opening is exactly the A ratio, the painting pixels inside match the resized source, the moulding is 12 mm at A2 scale, and `rooms.json` round-trips. On the first real room, the suggestion finds the furniture, sizes the frame as A2 for that furniture, and stays on plain wall; a synthetic hallway hangs it above the panelling line.
 - Steps 4–5: I view each JPG. A pixel-diff check makes sure the unframed image's painting area matches the resized source (no recolouring). File sizes are under 5 MB and the shortest side is at least 2000 px.
 - Step 6: drop the alpine valley into the inbox and run `python process.py`. The folder `001-alpine-valley` is complete, the inbox is empty and the CSV row is correct. A rerun with an empty inbox is a no-op.
 - Step 7: run `/process-design`, then `check_listing.py`, which should pass: 13 tags, no "£", the approved disclosure and delivery wording, and no "Royal Mail".
+- Step 9: ComfyUI generates a room from the script, and `mark_room.py` suggests a sensible placement on it.
+- Step 10: `process.py` writes a `listing.md` that passes `check_listing.py` with no manual step.
+- Step 11: picking a candidate moves it into `inbox/` with its provenance; Approve marks the design approved.
+- Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
+- Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.

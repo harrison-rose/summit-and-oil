@@ -30,9 +30,14 @@ depth_mm = 22        # PrintShrimp: 20-25 mm deep
 mount_mm = 0         # 0 = no mount, print runs edge to edge
 
 [rooms]
-max_ratio_error = 0.03   # reject/crop frame openings more than 3% off 1.414
+frame_size = "A2"        # rooms show the print framed at this size (sets moulding scale)
+palette_colours = 5      # k-means colours stored per room
+upscale_model = "ultrasharp-4x"   # for room photos: high-fidelity invents a crazed texture on plain walls
+# typical width of the furniture under the frame, used to size the frame realistically
+furniture_width_cm = { living = 170, bedroom = 160, hallway = 110, office = 140, other = 150 }
+fallback_wall_width_cm = 320   # when no furniture is found: assumed width of the whole image
 
-# Reference only: NOT used in listing.md descriptions
+# Used for Etsy variations (build step 12). Never written into listing.md descriptions.
 [prices_gbp]
 unframed = { A4 = 17, A3 = 20, A2 = 28 }
 framed = { A4 = 39, A3 = 55, A2 = 79 }
