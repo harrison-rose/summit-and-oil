@@ -1,6 +1,55 @@
 {
   "rooms": [
     {
+      "id": "hallway-sage-01",
+      "file": "hallway-sage-01.png",
+      "type": "hallway",
+      "tags": [
+        "sage-oak-warm",
+        "alpine",
+        "green-gold"
+      ],
+      "palette": [
+        [
+          170,
+          168,
+          158
+        ],
+        [
+          197,
+          197,
+          191
+        ],
+        [
+          146,
+          143,
+          129
+        ],
+        [
+          101,
+          101,
+          84
+        ],
+        [
+          230,
+          233,
+          234
+        ]
+      ],
+      "landscape": {
+        "x": 1338,
+        "y": 678,
+        "w": 646,
+        "h": 457
+      },
+      "portrait": null,
+      "furniture": [
+        1063,
+        2260,
+        1476
+      ]
+    },
+    {
       "id": "living-sage-01",
       "file": "living-sage-01.png",
       "type": "living",

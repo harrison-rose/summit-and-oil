@@ -196,6 +196,8 @@ class Marker:
         ]
         if self.is_suggested() and self.notes.get(self.orientation):
             lines.append(f"({self.notes[self.orientation]})")
+        elif not p and self.suggested.get(self.orientation, 1) is None:
+            lines.append(f"! no suggestion: {self.notes.get(self.orientation, '')}")
         lines += [f"! {msg}" for msg in self.problems()]
         # dark band behind the text (one text pass: outline + fill don't line up in OpenCV)
         band = 12 + 26 * len(lines)

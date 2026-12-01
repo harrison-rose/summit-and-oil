@@ -176,10 +176,13 @@ def _longest_run(row: np.ndarray) -> tuple[int, int]:
     return best_span
 
 
+RAIL_FRAC = 0.70        # horizontal lines at least this share of the width are rails/panelling, not furniture
+
+
 def detect_furniture(img: Image.Image) -> tuple[list[int] | None, int | None]:
     """Find the furniture top below the wall: the highest long horizontal edge in the
-    lower part of the image that is not a full-width line. Also returns the lowest
-    full-width line above the furniture (dado rail / panelling top), if any.
+    lower part of the image that is not a wall-wide line. Also returns the lowest
+    wall-wide line above the furniture (dado rail / panelling top), if any.
     Results in room pixels: ([x0, x1, top] or None, rail_y or None)."""
     s, _texture, strong = _analyse(img)
     h, w = strong.shape
@@ -191,13 +194,13 @@ def detect_furniture(img: Image.Image) -> tuple[list[int] | None, int | None]:
     furniture, rail = None, None
     for i, (y, x0, x1) in enumerate(runs):
         length = x1 - x0
-        if length >= 0.85 * w:
+        if length >= RAIL_FRAC * w:
             rail = y              # a wall-wide line (dado rail, panelling) above the furniture
             continue
         if length >= 0.18 * w:
             # the top edge is often broken by objects standing on it: take the widest run
             # within a short distance below the first hit, but keep the first hit's height
-            near = [r for r in runs[i:i + max(int(h * 0.012), 3)] if r[2] - r[1] < 0.85 * w]
+            near = [r for r in runs[i:i + max(int(h * 0.012), 3)] if r[2] - r[1] < RAIL_FRAC * w]
             _, nx0, nx1 = max(near, key=lambda r: r[2] - r[1])
             furniture = [nx0, nx1, y]
             break
@@ -217,45 +220,53 @@ def suggest_placement(img: Image.Image, orientation: str, room_type: str, cfg: d
     print_w_cm, print_h_cm = (max(paper_cm), min(paper_cm)) if orientation == "landscape" else paper_cm
     border_cm = cfg["frames"]["moulding_mm"] / 10 + cfg["frames"]["mount_mm"] / 10
 
-    if furniture:
-        px_cm = px_per_cm_from_furniture(furniture, room_type, cfg) * s     # working-size px per cm
-        cx = (furniture[0] + furniture[1]) / 2 * s
-        ref_top = furniture[2] * s
-        if rail is not None and rail * s < ref_top:
-            ref_top = rail * s       # hang above the panelling, not just the furniture
-        note = (f"furniture found, assumed {cfg['rooms']['furniture_width_cm'].get(room_type, 150)} cm wide "
-                f"({room_type})")
-    else:
-        px_cm = w / cfg["rooms"]["fallback_wall_width_cm"]
-        cx, ref_top = w / 2, h * 0.72
-        note = "no furniture found: size guessed from the image width"
-
-    pw, ph = print_w_cm * px_cm, print_h_cm * px_cm
-    b = border_cm * px_cm
     plain_limit = max(4.0, float(np.percentile(texture, 30)) * 2.5)
     plain = texture < plain_limit
-    margin = 1.5 * px_cm      # clearance around the frame (the texture blur adds about 2 cm more)
+    rail_s = rail * s if rail is not None else None
 
-    best, best_score = None, None
-    for lift_cm in np.arange(15, 70, 2.5):              # gap between furniture and frame bottom
-        bottom = ref_top - lift_cm * px_cm
-        top = bottom - ph - 2 * b
-        if top - margin < h * 0.03:
-            break
-        for dx_cm in np.arange(-40, 40.1, 2.5):
-            left = cx + dx_cm * px_cm - pw / 2 - b
-            right = left + pw + 2 * b
-            if left - margin < 0 or right + margin > w:
-                continue
-            box = plain[int(top - margin):int(bottom + margin), int(left - margin):int(right + margin)]
-            plain_frac = box.mean() if box.size else 0
-            # 97% plain counts as clear: faint wall texture must not push the frame off-centre
-            score = abs(dx_cm) * 1.0 + abs(lift_cm - 20) * 1.5 + max(0.0, 0.97 - plain_frac) * 1000
-            if best_score is None or score < best_score:
-                best_score, best = score, (left + b, top + b, plain_frac)
+    def search(px_cm: float, cx: float, ref_top: float):
+        pw, ph = print_w_cm * px_cm, print_h_cm * px_cm
+        b = border_cm * px_cm
+        margin = 1.5 * px_cm      # clearance around the frame (the texture blur adds about 2 cm more)
+        best, best_score = None, None
+        for lift_cm in np.arange(15, 70, 2.5):              # gap between furniture and frame bottom
+            bottom = ref_top - lift_cm * px_cm
+            top = bottom - ph - 2 * b
+            if top - margin < h * 0.03:
+                break
+            for dx_cm in np.arange(-40, 40.1, 2.5):
+                left = cx + dx_cm * px_cm - pw / 2 - b
+                right = left + pw + 2 * b
+                if left - margin < 0 or right + margin > w:
+                    continue
+                box = plain[int(top - margin):int(bottom + margin), int(left - margin):int(right + margin)]
+                plain_frac = box.mean() if box.size else 0
+                # 97% plain counts as clear: faint wall texture must not push the frame off-centre
+                score = abs(dx_cm) * 1.0 + abs(lift_cm - 20) * 1.5 + max(0.0, 0.97 - plain_frac) * 1000
+                if best_score is None or score < best_score:
+                    best_score, best = score, (left + b, top + b, plain_frac, pw)
+        return best
+
+    best = None
+    if furniture:
+        cx = (furniture[0] + furniture[1]) / 2 * s
+        ref_top = furniture[2] * s
+        if rail_s is not None and rail_s < ref_top:
+            ref_top = rail_s         # hang above the panelling, not just the furniture
+        best = search(px_per_cm_from_furniture(furniture, room_type, cfg) * s, cx, ref_top)
+        note = (f"furniture found, assumed {cfg['rooms']['furniture_width_cm'].get(room_type, 150)} cm wide "
+                f"({room_type})")
     if best is None:
-        return None, furniture, note + "; no room for the frame on the wall"
-    x, y, plain_frac = best
+        # no furniture, or its scale left no room: size from the image width instead
+        ref_top = min(rail_s if rail_s is not None else h * 0.72,
+                      furniture[2] * s if furniture else h * 0.72)
+        cx = (furniture[0] + furniture[1]) / 2 * s if furniture else w / 2
+        best = search(w / cfg["rooms"]["fallback_wall_width_cm"], cx, ref_top)
+        note = ("size guessed from the image width (furniture scale did not fit)" if furniture
+                else "no furniture found: size guessed from the image width")
+    if best is None:
+        return None, furniture, "couldn't find room for the frame on the wall: drag one yourself"
+    x, y, plain_frac, pw = best
     pw_room, _ = a_ratio_size(pw / s, orientation)
     placement = Placement(int(round(x / s)), int(round(y / s)), *a_ratio_size(pw_room, orientation))
     if plain_frac < 0.97:
@@ -305,3 +316,63 @@ def render_in_room(room_img: Image.Image, painting: Image.Image, placement: Plac
     border = (framed.width - placement.w) // 2
     return place_on_wall(room_img, framed, (placement.x - border, placement.y - border),
                          depth_px=cfg["frames"]["depth_mm"] * px)
+
+
+# ---------- choosing rooms for a painting ----------
+
+HERO_TYPES = ("living",)
+SECOND_TYPES = ("bedroom", "hallway")
+
+
+def _lab(colours: list[list[int]]) -> np.ndarray:
+    arr = np.array(colours, dtype=np.uint8).reshape(-1, 1, 3)
+    return cv2.cvtColor(arr, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
+
+
+def palette_distance(painting_palette: list[list[int]], room_palette: list[list[int]]) -> float:
+    """Average distance (Lab) from each painting colour to the nearest room colour. Lower = closer mood."""
+    p, r = _lab(painting_palette), _lab(room_palette)
+    return float(np.mean([np.min(np.linalg.norm(r - c, axis=1)) for c in p]))
+
+
+def choose_rooms(painting: Image.Image, cfg: dict, override: list[str] | None = None,
+                 rooms: list[Room] | None = None) -> tuple[Room | None, Room | None, list[str]]:
+    """(hero room for images 01-02, second room for image 03, notes).
+
+    Only rooms with a placement for the painting's orientation are used. The hero is a living
+    room, image 03 a bedroom or hallway; each is the closest palette match of its kind.
+    override = room ids [hero, second] chosen by hand.
+    """
+    rooms = load_rooms() if rooms is None else rooms
+    art = a_ratio_crop(painting.convert("RGB"))
+    orientation = "portrait" if art.height > art.width else "landscape"
+    usable = [r for r in rooms if r.placement(orientation) and r.path.exists()]
+    notes = []
+    if override:
+        by_id = {r.id: r for r in usable}
+        missing = [i for i in override if i not in by_id]
+        if missing:
+            notes.append(f"--rooms: no usable {orientation} room called {', '.join(missing)}")
+        picked = [by_id[i] for i in override if i in by_id]
+        return (picked[0] if picked else None), (picked[1] if len(picked) > 1 else None), notes
+
+    pal = palette(art, cfg["rooms"]["palette_colours"])
+    ranked = sorted(usable, key=lambda r: palette_distance(pal, r.palette))
+    hero = next((r for r in ranked if r.type in HERO_TYPES), None)
+    second = next((r for r in ranked if r.type in SECOND_TYPES), None)
+    if hero is None:
+        notes.append(f"no living room with a {orientation} placement: add one for images 01-02")
+    if second is None:
+        notes.append(f"no bedroom or hallway with a {orientation} placement: add one for image 03")
+    return hero, second, notes
+
+
+def frame_colours(hero: Room | None, second: Room | None, cfg: dict) -> tuple[str, str]:
+    """Hero frame: black (the strongest thumbnail) unless the wall is dark, then white.
+    Image 03: whichever of oak/white stands out more against its wall, never the hero's colour."""
+    def wall_lightness(room: Room | None) -> float:
+        return float(_lab(room.palette[:1])[0][0]) if room and room.palette else 200.0
+    hero_colour = "black" if wall_lightness(hero) > 90 else "white"
+    options = [c for c in ("oak", "white", "black") if c != hero_colour]
+    second_colour = options[0] if wall_lightness(second) > 150 or options[0] != "oak" else options[1]
+    return hero_colour, second_colour

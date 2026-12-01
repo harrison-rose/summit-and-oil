@@ -3,8 +3,8 @@
 Every image uses the same A-ratio crop as the print files. Painting pixels are only scaled
 (or shown 1:1), never recoloured; the one exception is the soft frame-edge shadow.
 
-Preview images 04-09 without processing a design:
-    .venv\\Scripts\\python -m pipeline.listing_images <upscaled.png> <out_dir>
+Preview all images without processing a design:
+    .venv\\Scripts\\python -m pipeline.listing_images <upscaled.png> <out_dir> [--rooms hero_id,second_id]
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import load_config
+from . import rooms as R
 from .brand import colours, draw_text, heading_font, label_font, logo, text_width
 from .frames import make_frame, place_on_wall
 from .printfiles import SRGB_ICC, a_ratio_crop, to_srgb
@@ -278,6 +279,62 @@ def info_card(cfg: dict) -> Image.Image:
     return out
 
 
+# ---------- 01-03 room shots ----------
+
+def room_shot(upscaled: Image.Image, room: "R.Room", colour: str, frame_frac: float, cfg: dict,
+              seed: int = 0) -> Image.Image:
+    """The room cropped to 4:3 so the frame fills frame_frac of the width.
+
+    Only the room is enlarged; the painting and frame are drawn at the output resolution,
+    so the painting stays sharp however close the crop is.
+    """
+    W, H = canvas_size(cfg)
+    room_img = Image.open(room.path).convert("RGB")
+    art = art_crop(upscaled)
+    orientation = "portrait" if art.height > art.width else "landscape"
+    p = room.placement(orientation)
+    x0, y0, x1, y1 = R.frame_box(p, cfg)
+    fw, fh = x1 - x0, y1 - y0
+    crop_w = fw / frame_frac
+    crop_w = max(crop_w, (fh * 1.25) * W / H)          # tall portrait frames: keep the whole frame in view
+    crop_w = min(crop_w, room_img.width, room_img.height * W / H)
+    crop_h = crop_w * H / W
+    cx = (x0 + x1) / 2
+    # room views: frame slightly above centre, so the furniture shows below it.
+    # close shots (the hero): frame centred; the furniture would only show as a sliver at the edge
+    below = (room.furniture[2] - y1) if room.furniture else fh * 0.3
+    shift = 0 if frame_frac >= 0.6 else min(below * 0.5, crop_h * 0.12)
+    cy = (y0 + y1) / 2 + shift
+    left = min(max(cx - crop_w / 2, 0), room_img.width - crop_w)
+    top = min(max(cy - crop_h / 2, 0), room_img.height - crop_h)
+    k = W / crop_w
+    bg = room_img.crop((round(left), round(top), round(left + crop_w), round(top + crop_h))) \
+        .resize((W, H), Image.LANCZOS)
+    w, h = R.a_ratio_size(p.w * k, orientation)
+    q = R.Placement(round((p.x - left) * k), round((p.y - top) * k), w, h)
+    return R.render_in_room(bg, art, q, colour, cfg, seed=seed)
+
+
+def make_room_images(upscaled: Image.Image, out_dir: Path, cfg: dict,
+                     override: list[str] | None = None) -> tuple[list[Path], list[str]]:
+    """Images 01-03. Returns (paths written, notes such as a missing room)."""
+    hero, second, notes = R.choose_rooms(upscaled, cfg, override)
+    hero_colour, second_colour = R.frame_colours(hero, second, cfg)
+    li = cfg["listing_images"]
+    written = []
+    if hero:
+        written.append(save_listing_image(room_shot(upscaled, hero, hero_colour, li["hero_frame_frac"], cfg),
+                                          out_dir / "01-hero.jpg", cfg))
+        written.append(save_listing_image(room_shot(upscaled, hero, hero_colour, li["room_frame_frac"], cfg),
+                                          out_dir / "02-room.jpg", cfg))
+        notes.append(f"01-02: {hero.id}, {hero_colour} frame")
+    if second:
+        written.append(save_listing_image(room_shot(upscaled, second, second_colour, li["room_frame_frac"], cfg,
+                                                    seed=1), out_dir / "03-second-room.jpg", cfg))
+        notes.append(f"03: {second.id}, {second_colour} frame")
+    return written, notes
+
+
 # ---------- all code-only images ----------
 
 def make_code_images(upscaled: Image.Image, out_dir: Path, cfg: dict,
@@ -296,8 +353,19 @@ def make_code_images(upscaled: Image.Image, out_dir: Path, cfg: dict,
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    override = None
+    if "--rooms" in args:
+        i = args.index("--rooms")
+        override = args[i + 1].split(",")
+        del args[i:i + 2]
+    if len(args) != 2:
         print(__doc__)
         sys.exit(1)
-    for p in make_code_images(Image.open(sys.argv[1]), Path(sys.argv[2]), load_config()):
+    cfg = load_config()
+    up, out = Image.open(args[0]), Path(args[1])
+    paths, notes = make_room_images(up, out, cfg, override)
+    for p in paths + make_code_images(up, out, cfg):
         print(p)
+    for n in notes:
+        print("note:", n)

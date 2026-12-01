@@ -21,6 +21,8 @@ width = 2800
 height = 2100
 jpg_quality = 88
 max_mb = 5
+hero_frame_frac = 0.70   # 01: the frame fills this share of the image width (the thumbnail)
+room_frame_frac = 0.45   # 02-03: room views, with the furniture showing the true size
 
 [frames]
 material = "pine"
