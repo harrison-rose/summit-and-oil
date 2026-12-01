@@ -76,7 +76,15 @@ def texture_closeup(upscaled: Image.Image, cfg: dict, closeup: tuple[int, int] |
     W, H = canvas_size(cfg)
     art = art_crop(upscaled)
     if art.width < W or art.height < H:
-        raise ValueError(f"upscale too small for a 1:1 close-up ({art.size})")
+        # small source (it will also have a low-DPI warning): use 60% of the painting, enlarged
+        cw = int(min(art.width, art.height * W / H) * 0.6)
+        ch = int(cw * H / W)
+        k = 0.25
+        small = art.resize((max(int(art.width * k), 1), max(int(art.height * k), 1)), Image.BILINEAR)
+        sx, sy = most_textured_box(small, max(int(min(cw, ch) * k), 8))
+        x = max(0, min(int(sx / k + min(cw, ch) / 2 - cw / 2), art.width - cw))
+        y = max(0, min(int(sy / k + min(cw, ch) / 2 - ch / 2), art.height - ch))
+        return art.crop((x, y, x + cw, y + ch)).resize((W, H), Image.LANCZOS)
     if closeup:
         x, y = closeup
     else:

@@ -108,7 +108,7 @@ Note: room images, photos and designs are gitignored because they are large. Onl
 
 When processing, `rooms.py` picks rooms that have a placement for the painting's orientation, and picks the best match by comparing the painting's k-means palette against each room's tags and stored palette. Images 01 and 02 = a living room (the same room and placement, two crops); image 03 = bedroom or hallway. The frame colour is chosen per room: black for 01–02 (the strongest thumbnail; white if the wall is dark), and for image 03 oak on a light wall or white otherwise, never the same as 01–02. If no bedroom or hallway fits, image 03 is skipped with a note, and the listing has 8 images until one is added. The slash command can override the choice with `--rooms id1,id2`.
 
-**5. Tracking.** Each processed image moves from `inbox/` into `designs/NNN-name/source/original.*`, with its `provenance.json` if it has one. A row goes into `index.csv`: number, name, date, orientation, upscale model, source type (own photo, CC0 photo, prompt, manual), status=processed, etsy_listing_id, etsy_url, notes. `status.py` updates the status (approved, draft, listed, printshrimp). If an image fails, it stays in the inbox and the error is reported.
+**5. Tracking.** Each processed image moves from `inbox/` into `designs/NNN-name/source/original.*`, with its `provenance.json` if it has one. A row goes into `index.csv`: number, name, date, orientation, upscale model, source type (own photo, CC0 photo, prompt, manual), status=processed, etsy_listing_id, etsy_url, notes. `status.py` updates the status (approved, draft, listed, printshrimp). If an image fails, it stays in the inbox and the error is reported; work happens in a hidden `.work-*` folder that is removed on failure, so no half-built design is left behind. `python process.py --redo NNN` rebuilds a design's listing images (for example after adding rooms), optionally with `--rooms` or `--closeup`. A small source still processes: its print files carry the low-DPI warning in the CSV notes, and the texture close-up is enlarged instead of 1:1.
 
 **6. Listing text.** Written by Claude from the painting and its listing images. First as the `/process-design` slash command (`.claude/commands/process-design.md`), later run automatically by `process.py` with `claude -p` (uses your Claude subscription, no API key):
 1. Look at the painting and listing images and check the room choice.
@@ -150,10 +150,10 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 0. **Done.** Plan and room prompts in `docs/`, Python 3.12, `.venv`, `requirements.txt`, `git init`, `.gitignore`, fonts (google/fonts GitHub, OFL), the painting in the inbox, `config.toml`.
 1. **Done.** Upscale and model comparison. You picked high-fidelity-4x.
 2. **Done.** Print files and DPI check.
-3. `frames.py` (the code-drawn frames), `rooms.py` (rooms.json, placement), and `mark_room.py` with live preview.
-4. Images 04–09 (no rooms needed). **You review them.**
-5. Images 01–03, using your first rooms. **You review them.**
-6. `process.py` end to end, the inbox move, `index.csv` and `status.py`.
+3. **Done.** `frames.py` (the code-drawn frames), `rooms.py` (rooms.json, placement suggestion), and `mark_room.py` with live preview.
+4. **Done.** Images 04–09 (no rooms needed), reviewed.
+5. **Done.** Images 01–03, using the first rooms (living-sage-01, hallway-sage-01), reviewed.
+6. **Done.** `process.py` end to end, the inbox move, `index.csv` and `status.py`. 001-alpine-valley processed.
 7. The `/process-design` command, `listing.md` and `check_listing.py`.
 8. README: setup, the one command, model choice, how to add a room, status updates and backups.
 9. ComfyUI setup, `comfy.py` and `generate_rooms.py`. **You review the first rooms.**

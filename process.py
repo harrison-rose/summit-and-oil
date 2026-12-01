@@ -1,25 +1,140 @@
 """Summit & Oil: process every painting in inbox/.
 
+    python process.py                           process everything in inbox/
+    python process.py --redo 001                rebuild design 001's listing images (e.g. after adding rooms)
+    python process.py --redo 001 --rooms living-sage-01,hallway-sage-01
+                                                ... with the rooms chosen by hand
+    python process.py --closeup 1200,800        choose the texture close-up area (upscale pixels)
     python process.py --compare-models          upscale with each candidate model, build compare.jpg
-    python process.py --set-model remacri-4x    save the chosen model in config.toml
+    python process.py --set-model NAME          save the chosen model in config.toml
 
-Full inbox processing is added in build step 6.
+For each painting: designs/NNN-name/ with source/ (original, 4x upscale, provenance),
+print-files/ (A4, A3, A2), listing-images/ (01-09), and a row in designs/index.csv.
+A painting that fails stays in inbox/ and the error is reported.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import re
+import shutil
 import sys
+import traceback
 from pathlib import Path
 
+from PIL import Image
+
 from pipeline import ROOT, load_config
-from pipeline.upscale import UpscaleError, compare_models, set_model
+from pipeline import index as IX
+from pipeline.listing_images import make_code_images, make_room_images
+from pipeline.printfiles import a_ratio_crop, make_print_files
+from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
 
 INBOX = ROOT / "inbox"
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".jfif"}
 
 
-def inbox_images() -> list[Path]:
-    return sorted(p for p in INBOX.iterdir() if p.suffix.lower() in IMAGE_EXTS)
+def inbox_images(inbox: Path = INBOX) -> list[Path]:
+    return sorted(p for p in inbox.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+
+
+def slugify(stem: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-")
+    return slug or "design"
+
+
+def source_type(provenance: dict | None) -> str:
+    return (provenance or {}).get("source_type", "manual")
+
+
+def build_listing_images(design: Path, cfg: dict, rooms: list[str] | None,
+                         closeup: tuple[int, int] | None) -> list[str]:
+    """(Re)build listing-images/ from source/upscaled-4x.png. Returns notes."""
+    out = design / "listing-images"
+    if out.exists():
+        shutil.rmtree(out)
+    with Image.open(design / "source" / "upscaled-4x.png") as im:
+        up = im.convert("RGB")
+    _paths, notes = make_room_images(up, out, cfg, rooms)
+    make_code_images(up, out, cfg, closeup)
+    return notes
+
+
+def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | None = None,
+                  closeup: tuple[int, int] | None = None) -> dict:
+    """Process one inbox painting into designs_dir/NNN-name. Returns its index.csv row.
+
+    Work happens in a hidden .work-* folder, renamed at the end; on any error it is removed
+    and the painting stays in the inbox."""
+    number = IX.next_number(designs_dir)
+    name = slugify(src.stem)
+    final = designs_dir / f"{number:03d}-{name}"
+    work = designs_dir / f".work-{number:03d}-{name}"
+    sidecar = src.with_suffix(".json")
+    if work.exists():
+        shutil.rmtree(work)
+    notes: list[str] = []
+    try:
+        with Image.open(src) as im:
+            im.load()
+            art = a_ratio_crop(im)
+            orientation = "portrait" if art.height > art.width else "landscape"
+            source_dir = work / "source"
+            source_dir.mkdir(parents=True)
+            shutil.copy2(src, source_dir / f"original{src.suffix.lower()}")
+            # Upscayl reads png/jpg/webp only, so give it a PNG copy
+            tmp_in = source_dir / "_upscale-input.png"
+            im.convert("RGB").save(tmp_in)
+        provenance = None
+        if sidecar.exists():
+            provenance = json.loads(sidecar.read_text(encoding="utf-8"))
+            shutil.copy2(sidecar, source_dir / "provenance.json")
+
+        print("  upscaling ...")
+        upscale(tmp_in, source_dir / "upscaled-4x.png", cfg)
+        tmp_in.unlink()
+
+        print("  print files ...")
+        for pf in make_print_files(source_dir / "upscaled-4x.png", work / "print-files", cfg):
+            if pf.warning:
+                notes.append(pf.warning)
+                print(f"  WARNING: {pf.warning}")
+
+        print("  listing images ...")
+        room_notes = build_listing_images(work, cfg, rooms, closeup)
+        for n in room_notes:
+            print(f"  {n}")
+        notes += room_notes
+        work.rename(final)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+
+    src.unlink()
+    if sidecar.exists():
+        sidecar.unlink()
+    return IX.add_row(designs_dir, number=f"{number:03d}", name=name, orientation=orientation,
+                      upscale_model=cfg["upscayl"]["model"], source_type=source_type(provenance),
+                      notes="; ".join(n for n in notes if not n.startswith(("01-02:", "03:"))))
+
+
+def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
+         closeup: tuple[int, int] | None) -> int:
+    design = IX.find_design(number, designs_dir)
+    if design is None:
+        print(f"No design {int(number):03d} in {designs_dir}")
+        return 1
+    print(f"Rebuilding listing images for {design.name} ...")
+    notes = build_listing_images(design, cfg, rooms, closeup)
+    for n in notes:
+        print(f"  {n}")
+    keep = "; ".join(n for n in notes if not n.startswith(("01-02:", "03:")))
+    try:
+        IX.update_row(number, designs_dir, notes=keep)
+    except KeyError as e:
+        print(f"  note: {e}")
+    print(f"Done: {design / 'listing-images'}")
+    return 0
 
 
 def main() -> int:
@@ -28,8 +143,13 @@ def main() -> int:
                     help="upscale the first inbox image (or --image) with every compare model")
     ap.add_argument("--image", type=Path, help="image to use with --compare-models")
     ap.add_argument("--set-model", metavar="NAME", help="save the chosen Upscayl model in config.toml")
+    ap.add_argument("--redo", metavar="NNN", help="rebuild the listing images of an existing design")
+    ap.add_argument("--rooms", metavar="HERO,SECOND", help="room ids for images 01-02 and 03")
+    ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     args = ap.parse_args()
     cfg = load_config()
+    rooms = args.rooms.split(",") if args.rooms else None
+    closeup = tuple(int(v) for v in args.closeup.split(",")) if args.closeup else None
 
     try:
         if args.set_model:
@@ -41,7 +161,7 @@ def main() -> int:
             if src is None:
                 print("No image in inbox/ to compare with.")
                 return 1
-            out_dir = ROOT / "designs" / "_model-compare" / src.stem
+            out_dir = IX.DESIGNS_DIR / "_model-compare" / src.stem
             print(f"Comparing models on {src.name} -> {out_dir}")
             sheet = compare_models(src, out_dir, cfg)
             print(f"Done. Open {sheet} and pick a model, then run:\n"
@@ -51,8 +171,29 @@ def main() -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
-    print("Full inbox processing arrives in build step 6. Try --compare-models.")
-    return 0
+    if args.redo:
+        return redo(args.redo, IX.DESIGNS_DIR, cfg, rooms, closeup)
+
+    images = inbox_images()
+    if not images:
+        print("Inbox is empty: nothing to do.")
+        return 0
+    failed = 0
+    for src in images:
+        print(f"{src.name}:")
+        try:
+            row = process_image(src, IX.DESIGNS_DIR, cfg, rooms, closeup)
+        except Exception as e:  # noqa: BLE001 - report and carry on with the next painting
+            failed += 1
+            print(f"  FAILED, left in inbox: {e}")
+            if not isinstance(e, (UpscaleError, OSError, ValueError)):
+                traceback.print_exc()
+            continue
+        print(f"  done: designs/{row['number']}-{row['name']} ({row['orientation']})"
+              + (f"\n  notes: {row['notes']}" if row["notes"] else ""))
+    print(f"\n{len(images) - failed} processed, {failed} failed." if failed else
+          f"\n{len(images)} processed. Status is 'processed' in designs/index.csv.")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
