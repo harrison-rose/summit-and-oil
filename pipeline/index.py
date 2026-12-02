@@ -11,7 +11,7 @@ from . import ROOT
 DESIGNS_DIR = ROOT / "designs"
 COLUMNS = ["number", "name", "date", "orientation", "upscale_model", "source_type", "status",
            "etsy_listing_id", "etsy_url", "notes"]
-STATUSES = ["processed", "approved", "draft", "listed", "printshrimp"]
+STATUSES = ["processed", "approved", "rejected", "draft", "listed", "printshrimp"]
 _FOLDER = re.compile(r"^(\d{3,})-(.+)$")
 
 

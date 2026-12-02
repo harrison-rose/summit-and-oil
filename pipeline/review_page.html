@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summit &amp; Oil review</title>
+<style>
+@font-face { font-family: "Cormorant"; src: url("/font/CormorantGaramond[wght].ttf"); font-weight: 300 700; }
+@font-face { font-family: "Inter"; src: url("/font/Inter[opsz,wght].ttf"); font-weight: 100 900; }
+:root { --cream: #F5F1E8; --slate: #1F2A2E; --grey: #4A5558; --ochre: #B06A2C; --line: #DDD5C6;
+        --ok: #2E6B45; --bad: #A33A2A; --card: #FFFDF8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--slate); font: 15px/1.5 "Inter", system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 28px; padding: 14px 28px; border-bottom: 1px solid var(--line);
+         background: var(--cream); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+h1 { font: 600 26px "Cormorant", Georgia, serif; margin: 0; letter-spacing: .04em; }
+h1 span { color: var(--ochre); }
+h2 { font: 600 24px "Cormorant", Georgia, serif; margin: 0 0 4px; }
+nav button { background: none; border: 0; font: 500 15px "Inter"; color: var(--grey); padding: 6px 2px;
+             margin-right: 18px; cursor: pointer; border-bottom: 2px solid transparent; }
+nav button.on { color: var(--slate); border-color: var(--ochre); }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--ochre);
+         color: white; font-size: 12px; text-align: center; margin-left: 4px; }
+.badge.zero { background: var(--line); color: var(--grey); }
+main { padding: 24px 28px 60px; max-width: 1500px; margin: 0 auto; }
+.muted { color: var(--grey); }
+.small { font-size: 13px; }
+button.btn { font: 500 14px "Inter"; border-radius: 6px; padding: 8px 16px; cursor: pointer;
+             border: 1px solid var(--slate); background: var(--card); color: var(--slate); }
+button.btn:hover { background: #EFE9DC; }
+button.primary { background: var(--slate); color: var(--cream); }
+button.primary:hover { background: #33434A; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .45; cursor: default; }
+.job { margin-left: auto; font-size: 13px; display: flex; align-items: center; gap: 12px; }
+.job .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ochre); animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .25; } }
+pre.log { background: var(--slate); color: #E9E4D8; padding: 12px 14px; border-radius: 6px; max-height: 260px;
+          overflow: auto; font: 12px/1.45 Consolas, monospace; white-space: pre-wrap; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 22px; margin-bottom: 26px; }
+.listing { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 1000px) { .listing { grid-template-columns: 1fr; } }
+.hero img { width: 100%; border-radius: 6px; display: block; cursor: zoom-in; }
+.thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.thumbs img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 4px; cursor: zoom-in;
+              border: 2px solid transparent; }
+.thumbs img.on { border-color: var(--ochre); }
+label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 4px; letter-spacing: .02em; }
+label .count { font-weight: 400; color: var(--grey); float: right; }
+label .count.over { color: var(--bad); font-weight: 600; }
+input[type=text], textarea { width: 100%; font: 14px/1.45 "Inter"; color: var(--slate); background: white;
+                             border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+input[type=text]:focus, textarea:focus { outline: 2px solid var(--ochre); outline-offset: -1px; }
+textarea { min-height: 330px; resize: vertical; }
+textarea.title { min-height: 0; resize: none; }
+.tags { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tag { position: relative; }
+.tag input { padding-right: 34px; }
+.tag span { position: absolute; right: 9px; top: 9px; font-size: 11px; color: var(--grey); }
+.tag span.over, .tag input.over { color: var(--bad); }
+.tag input.over { border-color: var(--bad); }
+.checks { margin: 14px 0 0; padding: 10px 14px; border-radius: 6px; font-size: 13px; }
+.checks.ok { background: #E3EFE5; color: var(--ok); }
+.checks.bad { background: #F6E3DE; color: var(--bad); }
+.checks ul { margin: 4px 0 0; padding-left: 18px; }
+.actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+.actions .spacer { flex: 1; }
+.notes { margin-top: 10px; font-size: 13px; background: #F3EBDD; border-left: 3px solid var(--ochre); padding: 8px 12px; }
+.status { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 10px; background: var(--line); margin-left: 8px; vertical-align: 4px; }
+.status.approved { background: #D5E8DA; color: var(--ok); }
+.status.rejected { background: #F1D7D0; color: var(--bad); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
+.cand { background: white; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cand img { width: 100%; display: block; cursor: zoom-in; aspect-ratio: 1.414; object-fit: cover; }
+.cand .meta { padding: 10px 12px; font-size: 12px; color: var(--grey); }
+.cand .meta b { color: var(--slate); font-size: 13px; }
+.cand .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.empty { text-align: center; padding: 60px 20px; color: var(--grey); }
+.empty h2 { color: var(--slate); }
+.toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+.toolbar .spacer { flex: 1; }
+#lightbox { position: fixed; inset: 0; background: rgba(20, 26, 28, .92); display: none; align-items: center;
+            justify-content: center; z-index: 20; cursor: zoom-out; }
+#lightbox img { max-width: 96vw; max-height: 94vh; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+#toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--slate); color: var(--cream);
+         padding: 10px 18px; border-radius: 8px; font-size: 14px; display: none; z-index: 30; max-width: 90vw; }
+#toast.bad { background: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Summit <span>&amp;</span> Oil</h1>
+  <nav>
+    <button id="tab-listings" class="on" onclick="show('listings')">Listings <span class="badge" id="n-listings">0</span></button>
+    <button id="tab-paintings" onclick="show('paintings')">Paintings <span class="badge" id="n-paintings">0</span></button>
+  </nav>
+  <div class="job" id="job"></div>
+</header>
+<main>
+  <section id="listings"></section>
+  <section id="paintings" hidden></section>
+  <section id="jobpanel" hidden class="card">
+    <h2 id="joblabel"></h2>
+    <pre class="log" id="joblog"></pre>
+  </section>
+</main>
+<div id="lightbox" onclick="this.style.display='none'"><img alt=""></div>
+<div id="toast"></div>
+
+<script>
+const TOKEN = "{{TOKEN}}";
+let S = null, showAll = false, editing = {}, wasRunning = false;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+function toast(msg, bad = false) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 3500);
+}
+function zoom(src) { const lb = document.getElementById("lightbox"); lb.querySelector("img").src = src; lb.style.display = "flex"; }
+async function post(url, data = {}) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Review-Token": TOKEN },
+                               body: JSON.stringify(data) });
+  const j = await r.json().catch(() => ({ error: "no answer from the review server" }));
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error || "failed"), { data: j });
+  return j;
+}
+function show(which) {
+  for (const w of ["listings", "paintings"]) {
+    document.getElementById(w).hidden = w !== which;
+    document.getElementById("tab-" + w).classList.toggle("on", w === which);
+  }
+  location.hash = which;
+}
+
+async function load() {
+  const r = await fetch("/api/state" + (showAll ? "?all=1" : ""));
+  S = await r.json();
+  const toReview = S.counts.processed || 0;
+  const cands = S.batches.reduce((n, b) => n + b.candidates.length, 0);
+  setBadge("n-listings", toReview); setBadge("n-paintings", cands);
+  renderJob();
+  renderListings();
+  renderPaintings();
+}
+function setBadge(id, n) { const b = document.getElementById(id); b.textContent = n; b.classList.toggle("zero", !n); }
+
+function renderJob() {
+  const j = S.job, box = document.getElementById("job");
+  box.replaceChildren();
+  const panel = document.getElementById("jobpanel");
+  if (j.label) {
+    panel.hidden = false;
+    document.getElementById("joblabel").textContent = j.label + (j.running ? " ..." : j.exit_code === 0 ? ": done" : ": finished with problems");
+    const log = document.getElementById("joblog");
+    const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 10;
+    log.textContent = j.log || "starting ...";
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+  if (j.running) box.append(el("div", { class: "dot" }), j.label + " ...");
+  else if (S.inbox.length) box.append(el("span", { class: "muted" }, `${S.inbox.length} in inbox`),
+                                      el("button", { class: "btn primary", onclick: processInbox }, "Process inbox"));
+  if (wasRunning && !j.running) { editing = {}; toast(j.exit_code === 0 ? j.label + ": done" : j.label + ": see the log below", j.exit_code !== 0); }
+  wasRunning = j.running;
+}
+async function processInbox() {
+  try { await post("/api/process"); toast("Processing started: about 30 seconds a painting"); load(); }
+  catch (e) { toast(e.message, true); }
+}
+
+// ---------- listings ----------
+function renderListings() {
+  const box = document.getElementById("listings");
+  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;  // don't wipe typing
+  box.replaceChildren();
+  const bar = el("div", { class: "toolbar" },
+    el("h2", {}, showAll ? "All listings" : "Listings to review"),
+    el("span", { class: "muted small" }, Object.entries(S.counts).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(" · ")),
+    el("span", { class: "spacer" }),
+    el("button", { class: "btn", onclick: () => { showAll = !showAll; editing = {}; load(); } }, showAll ? "Show only to review" : "Show all"));
+  box.append(bar);
+  if (!S.listings.length) {
+    box.append(el("div", { class: "empty" }, el("h2", {}, "Nothing to review"),
+      el("p", {}, S.inbox.length ? "There are paintings in the inbox: press Process inbox at the top."
+                                 : "Put a painting in inbox\\ (or keep one in Paintings), then process it.")));
+    return;
+  }
+  for (const L of S.listings) box.append(listingCard(L));
+}
+
+function listingCard(L) {
+  const e = editing[L.number] || { title: L.title, tags: [...L.tags], description: L.description, problems: L.problems };
+  editing[L.number] = e;
+  while (e.tags.length < S.rules.tag_count) e.tags.push("");
+  const hero = el("img", { src: L.images[0] || "", alt: "hero", onclick: () => zoom(hero.src) });
+  const thumbs = el("div", { class: "thumbs" }, L.images.slice(1).map(src => {
+    const t = el("img", { src, loading: "lazy", alt: src.split("/").pop(), title: src.split("/").pop() + " (click to enlarge)" });
+    t.onclick = () => zoom(src);
+    return t;
+  }));
+
+  const titleCount = el("span", { class: "count" });
+  const title = el("textarea", { class: "title", rows: 2 }, e.title);
+  title.addEventListener("keydown", ev => { if (ev.key === "Enter") ev.preventDefault(); });  // one line on Etsy
+  const tagInputs = e.tags.map((t, i) => {
+    const inp = el("input", { type: "text", value: t, placeholder: `tag ${i + 1}` }), cnt = el("span");
+    inp.addEventListener("input", () => { e.tags[i] = inp.value; counts(); recheck(); });
+    return { inp, cnt, wrap: el("div", { class: "tag" }, inp, cnt) };
+  });
+  const tagCount = el("span", { class: "count" });
+  const desc = el("textarea", {}, e.description);
+  const checks = el("div", { class: "checks" });
+
+  function counts() {
+    titleCount.textContent = `${title.value.length} / ${S.rules.title_max}`;
+    titleCount.classList.toggle("over", title.value.length > S.rules.title_max);
+    for (const { inp, cnt } of tagInputs) {
+      cnt.textContent = inp.value.length || ""; const over = inp.value.length > S.rules.tag_max;
+      cnt.classList.toggle("over", over); inp.classList.toggle("over", over);
+    }
+    const n = tagInputs.filter(t => t.inp.value.trim()).length;
+    tagCount.textContent = `${n} / ${S.rules.tag_count}, max ${S.rules.tag_max} characters each`;
+    tagCount.classList.toggle("over", n !== S.rules.tag_count);
+  }
+  function showChecks() {
+    checks.replaceChildren();
+    if (!e.problems.length) { checks.className = "checks ok"; checks.append("✓ Passes the shop's listing rules"); }
+    else { checks.className = "checks bad"; checks.append(`${e.problems.length} problem${e.problems.length > 1 ? "s" : ""}:`,
+                                                          el("ul", {}, e.problems.map(p => el("li", {}, p)))); }
+  }
+  let timer;
+  function recheck() {
+    e.dirty = true; saveBtn.disabled = false;
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try { e.problems = (await post(`/api/listing/${L.number}/check`, payload())).problems; showChecks(); } catch (err) {}
+    }, 400);
+  }
+  const payload = () => ({ title: title.value, tags: tagInputs.map(t => t.inp.value), description: desc.value });
+  title.addEventListener("input", () => { e.title = title.value; counts(); recheck(); });
+  desc.addEventListener("input", () => { e.description = desc.value; recheck(); });
+
+  const saveBtn = el("button", { class: "btn", disabled: !e.dirty, onclick: async () => {
+    try { e.problems = (await post(`/api/listing/${L.number}/save`, payload())).problems; e.dirty = false;
+          saveBtn.disabled = true; showChecks(); toast("Saved listing.md"); } catch (err) { toast(err.message, true); } } }, "Save text");
+  const rewriteBtn = el("button", { class: "btn", disabled: S.job.running, onclick: async () => {
+    if (e.dirty && !confirm("Rewriting replaces your unsaved changes. Carry on?")) return;
+    try { await post(`/api/listing/${L.number}/rewrite`); toast("Claude is rewriting the text (about 15 seconds)"); load(); }
+    catch (err) { toast(err.message, true); } } }, "Rewrite with Claude");
+  const approveBtn = el("button", { class: "btn primary", onclick: async () => {
+    try { await post(`/api/listing/${L.number}/approve`, payload()); delete editing[L.number];
+          toast(`${L.number} approved`); load(); }
+    catch (err) { if (err.data && err.data.problems) { e.problems = err.data.problems; showChecks(); } toast(err.message, true); } } },
+    L.status === "approved" ? "Save and keep approved" : "Approve");
+  const rejectBtn = el("button", { class: "btn danger", onclick: async () => {
+    const reason = prompt("Reject this design? It stays in designs\\ with status 'rejected'.\nReason (optional):", "");
+    if (reason === null) return;
+    try { await post(`/api/listing/${L.number}/reject`, { reason }); delete editing[L.number]; toast(`${L.number} rejected`); load(); }
+    catch (err) { toast(err.message, true); } } }, "Reject");
+  const reopenBtn = el("button", { class: "btn", onclick: async () => {
+    try { await post(`/api/listing/${L.number}/reopen`); toast(`${L.number} is back in the review queue`); load(); }
+    catch (err) { toast(err.message, true); } } }, "Back to review");
+
+  counts(); showChecks();
+  return el("div", { class: "card" },
+    el("div", { class: "listing" },
+      el("div", {},
+        el("h2", {}, `${L.number} ${L.name.replace(/-/g, " ")}`, el("span", { class: "status " + L.status }, L.status)),
+        el("div", { class: "muted small", style: "margin-bottom:10px" }, `${L.date} · source: ${L.source_type} · designs\\${L.folder}`),
+        el("div", { class: "hero" }, hero), thumbs,
+        L.notes ? el("div", { class: "notes" }, el("b", {}, "Notes: "), L.notes) : null),
+      el("div", {},
+        el("label", {}, "Title", titleCount), title,
+        el("label", {}, "Tags", tagCount), el("div", { class: "tags" }, tagInputs.map(t => t.wrap)),
+        el("label", {}, "Description"), desc,
+        checks,
+        el("div", { class: "actions" }, approveBtn, saveBtn, rewriteBtn, el("span", { class: "spacer" }),
+           L.status === "processed" ? rejectBtn : reopenBtn))));
+}
+
+// ---------- painting candidates ----------
+function renderPaintings() {
+  const box = document.getElementById("paintings");
+  box.replaceChildren();
+  if (!S.batches.length) {
+    box.append(el("div", { class: "empty" }, el("h2", {}, "No painting candidates"),
+      el("p", {}, "The painting generator (plan step 13) puts its batches here. Until then, save paintings straight into inbox\\.")));
+    return;
+  }
+  for (const b of S.batches) {
+    const finish = el("button", { class: "btn danger", onclick: async () => {
+      const left = b.candidates.length;
+      if (!confirm(`Finish batch ${b.name}? The ${left} painting${left === 1 ? "" : "s"} you didn't keep will be deleted.`)) return;
+      try { await post("/api/batch/finish", { batch: b.name }); toast("Batch finished"); load(); } catch (err) { toast(err.message, true); } } },
+      "Finish batch");
+    const grid = el("div", { class: "grid" }, b.candidates.map(c => {
+      const p = c.provenance || {};
+      const desc = [p.source_type, p.theme || p.photo, p.seed !== undefined ? "seed " + p.seed : null].filter(Boolean).join(" · ");
+      return el("div", { class: "cand" },
+        el("img", { src: c.url, loading: "lazy", alt: c.id, onclick: () => zoom(c.url) }),
+        el("div", { class: "meta" }, el("b", {}, p.name || c.id), el("div", {}, desc || "no provenance.json"),
+          el("div", { class: "row" }, el("span", {}, c.id),
+            el("button", { class: "btn primary", onclick: async () => {
+              try { const r = await post("/api/candidate/keep", { batch: b.name, id: c.id }); toast(`Kept: inbox\\${r.inbox}`); load(); }
+              catch (err) { toast(err.message, true); } } }, "Keep"))));
+    }));
+    box.append(el("div", { class: "card" },
+      el("div", { class: "toolbar" }, el("h2", {}, b.name),
+        el("span", { class: "muted small" }, `${b.candidates.length} to look at` + (b.kept.length ? ` · ${b.kept.length} kept` : "")),
+        el("span", { class: "spacer" }), finish),
+      b.candidates.length ? grid : el("p", { class: "muted" }, "All looked at. Finish the batch to tidy it away.")));
+  }
+}
+
+show(location.hash === "#paintings" ? "paintings" : "listings");
+load();
+setInterval(() => { if (S && (S.job.running || wasRunning)) load(); }, 1500);
+window.addEventListener("focus", () => { if (!Object.values(editing).some(e => e.dirty)) load(); });
+</script>
+</body>
+</html>

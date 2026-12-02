@@ -1,0 +1,305 @@
+"""The review page: pick painting keepers and approve listings, in your browser.
+
+    python review.py              start the page and open it in your browser
+    python review.py --no-open    start it without opening a browser
+
+Two queues:
+  Paintings  candidates in designs/_candidates/<batch>/ (from the painting generator). Keep moves
+             a painting and its provenance into inbox/; Finish batch deletes the ones not kept.
+  Listings   designs with status 'processed': the 9 images, title, tags and description. Edit and
+             save the text (checked as you type), rewrite it with Claude, Approve or Reject.
+
+The page only listens on this PC (127.0.0.1). Stop it with Ctrl+C.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+from pipeline import ROOT, load_config
+from pipeline import index as IX
+from pipeline.listing_text import check, format_listing, parse, source_type_for
+
+PAGE = ROOT / "pipeline" / "review_page.html"
+DESIGNS = IX.DESIGNS_DIR
+INBOX = ROOT / "inbox"
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+TOKEN = secrets.token_urlsafe(24)       # every action must carry it: other websites can't press buttons
+
+
+# ---------- background jobs (process the inbox, rewrite text) ----------
+
+class Job:
+    """One long command at a time, run in the background; its output is shown on the page."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.label, self.log, self.running, self.exit_code = "", "", False, None
+
+    def start(self, label: str, args: list[str]) -> bool:
+        with self.lock:
+            if self.running:
+                return False
+            self.label, self.log, self.running, self.exit_code = label, "", True, None
+        threading.Thread(target=self._run, args=(args,), daemon=True).start()
+        return True
+
+    def _run(self, args: list[str]) -> None:
+        try:
+            proc = subprocess.Popen([sys.executable, *args], cwd=ROOT, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                    env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8",
+                                         "PYTHONUNBUFFERED": "1"})
+            for line in proc.stdout:
+                self.log += line
+            self.exit_code = proc.wait()
+        except OSError as e:
+            self.log += f"\nCould not start: {e}"
+            self.exit_code = 1
+        self.running = False
+
+    def state(self) -> dict:
+        return {"label": self.label, "log": self.log[-6000:], "running": self.running, "exit_code": self.exit_code}
+
+
+JOB = Job()
+
+
+# ---------- reading the queues ----------
+
+def listing_state(design: Path, row: dict, cfg: dict) -> dict:
+    text_path = design / "listing.md"
+    stype = row.get("source_type") or source_type_for(design)
+    listing = parse(text_path.read_text(encoding="utf-8")) if text_path.exists() else None
+    images = sorted((design / "listing-images").glob("*.jpg"))
+    return {
+        "number": row["number"], "name": row["name"], "status": row["status"], "date": row["date"],
+        "notes": row["notes"], "source_type": stype, "folder": design.name,
+        "images": [f"/file/{design.name}/listing-images/{p.name}" for p in images],
+        "has_text": listing is not None,
+        "title": listing["title"] if listing else "", "tags": listing["tags"] if listing else [],
+        "description": listing["description"] if listing else "",
+        "problems": check(text_path.read_text(encoding="utf-8"), stype, cfg) if listing else ["no listing.md yet"],
+    }
+
+
+def candidate_batches() -> list[dict]:
+    batches = []
+    cands_dir = DESIGNS / "_candidates"
+    if not cands_dir.exists():
+        return batches
+    for batch in sorted((p for p in cands_dir.iterdir() if p.is_dir()), reverse=True):
+        cands = []
+        for img in sorted(p for p in batch.iterdir() if p.suffix.lower() in IMAGE_EXTS):
+            prov_path = img.with_suffix(".json")
+            prov = {}
+            if prov_path.exists():
+                try:
+                    prov = json.loads(prov_path.read_text(encoding="utf-8"))
+                except json.JSONDecodeError:
+                    prov = {"error": "provenance.json could not be read"}
+            cands.append({"id": img.name, "url": f"/file/_candidates/{batch.name}/{img.name}", "provenance": prov})
+        kept = json.loads((batch / "kept.json").read_text(encoding="utf-8")) if (batch / "kept.json").exists() else []
+        batches.append({"name": batch.name, "candidates": cands, "kept": kept})
+    return batches
+
+
+def state(cfg: dict, show_all: bool) -> dict:
+    rows = IX.read_rows(DESIGNS)
+    listings = []
+    for row in rows:
+        if not show_all and row["status"] != "processed":
+            continue
+        design = IX.find_design(row["number"], DESIGNS)
+        if design is not None:
+            listings.append(listing_state(design, row, cfg))
+    counts = {s: sum(r["status"] == s for r in rows) for s in IX.STATUSES}
+    inbox = sorted(p.name for p in INBOX.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
+    return {"listings": listings, "batches": candidate_batches(), "counts": counts, "inbox": inbox,
+            "job": JOB.state(), "rules": {k: cfg["listing"][k] for k in ("title_max", "tag_count", "tag_max")}}
+
+
+# ---------- actions ----------
+
+def unique_inbox_name(stem: str, suffix: str) -> Path:
+    stem = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-") or "painting"
+    path, n = INBOX / f"{stem}{suffix}", 2
+    while path.exists() or path.with_suffix(".json").exists():
+        path, n = INBOX / f"{stem}-{n}{suffix}", n + 1
+    return path
+
+
+def keep_candidate(batch_name: str, cand_id: str) -> str:
+    batch = safe_child(DESIGNS / "_candidates", batch_name)
+    img = safe_child(batch, cand_id)
+    if not img.exists():
+        raise ValueError("that painting is no longer there")
+    prov_path = img.with_suffix(".json")
+    prov = json.loads(prov_path.read_text(encoding="utf-8")) if prov_path.exists() else {}
+    name = prov.get("name") or f"{batch.name}-{img.stem}"
+    INBOX.mkdir(exist_ok=True)
+    dest = unique_inbox_name(name, img.suffix.lower())
+    shutil.move(img, dest)
+    if prov_path.exists():
+        shutil.move(prov_path, dest.with_suffix(".json"))     # process.py reads this as the provenance
+    kept_path = batch / "kept.json"
+    kept = json.loads(kept_path.read_text(encoding="utf-8")) if kept_path.exists() else []
+    kept.append({"id": cand_id, "inbox": dest.name})
+    kept_path.write_text(json.dumps(kept, indent=2), encoding="utf-8")
+    return dest.name
+
+
+def finish_batch(batch_name: str) -> int:
+    batch = safe_child(DESIGNS / "_candidates", batch_name)
+    left = sum(1 for p in batch.iterdir() if p.suffix.lower() in IMAGE_EXTS)
+    shutil.rmtree(batch)
+    return left
+
+
+def save_listing(number: str, data: dict, cfg: dict) -> list[str]:
+    design = IX.find_design(number, DESIGNS)
+    if design is None:
+        raise ValueError(f"no design {number}")
+    tags = [t.strip() for t in data.get("tags", []) if t.strip()]
+    text = format_listing(data.get("title", ""), tags, data.get("description", ""))
+    (design / "listing.md").write_text(text, encoding="utf-8")
+    return check(text, source_type_for(design), cfg)
+
+
+def safe_child(base: Path, name: str) -> Path:
+    """base/name, refusing anything that would step outside base."""
+    path = (base / name).resolve()
+    if base.resolve() not in path.parents:
+        raise ValueError("bad path")
+    return path
+
+
+# ---------- the web server ----------
+
+class Handler(BaseHTTPRequestHandler):
+    cfg: dict = {}
+
+    def log_message(self, fmt, *args):      # keep the terminal quiet
+        pass
+
+    def send(self, code: int, body: bytes, ctype: str, extra: dict | None = None) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, data, code: int = 200) -> None:
+        self.send(code, json.dumps(data).encode(), "application/json")
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        path = unquote(url.path)
+        if path == "/":
+            html = PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", TOKEN)
+            return self.send(200, html.encode(), "text/html; charset=utf-8")
+        if path == "/api/state":
+            return self.send_json(state(load_config(), "all=1" in (url.query or "")))
+        if path.startswith("/file/") or path.startswith("/font/"):
+            base = DESIGNS if path.startswith("/file/") else ROOT / "assets" / "fonts"
+            try:
+                f = safe_child(base, path.split("/", 2)[2])
+            except ValueError:
+                return self.send(404, b"not found", "text/plain")
+            if not f.is_file() or f.suffix.lower() not in IMAGE_EXTS | {".ttf"}:
+                return self.send(404, b"not found", "text/plain")
+            ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+            return self.send(200, f.read_bytes(), ctype, {"Cache-Control": "max-age=60"})
+        return self.send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        if self.headers.get("X-Review-Token") != TOKEN:
+            return self.send_json({"error": "missing or wrong token: reload the page"}, 403)
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return self.send_json({"error": "bad request"}, 400)
+        cfg = load_config()
+        path = urlparse(self.path).path
+        try:
+            m = re.fullmatch(r"/api/listing/(\d+)/(save|check|approve|reject|reopen|rewrite)", path)
+            if m:
+                number, action = m.groups()
+                if action == "check":
+                    design = IX.find_design(number, DESIGNS)
+                    tags = [t for t in data.get("tags", []) if t.strip()]
+                    text = format_listing(data.get("title", ""), tags, data.get("description", ""))
+                    return self.send_json({"problems": check(text, source_type_for(design), cfg)})
+                if action == "save":
+                    return self.send_json({"problems": save_listing(number, data, cfg)})
+                if action == "approve":
+                    problems = save_listing(number, data, cfg)
+                    if problems:
+                        return self.send_json({"problems": problems, "error": "fix the problems before approving"}, 400)
+                    IX.update_row(number, DESIGNS, status="approved")
+                    return self.send_json({"ok": True})
+                if action == "reject":
+                    row = IX.update_row(number, DESIGNS, status="rejected")
+                    reason = " ".join((data.get("reason") or "").split())
+                    if reason:
+                        notes = "; ".join(n for n in (row["notes"], f"rejected: {reason}") if n)
+                        IX.update_row(number, DESIGNS, notes=notes)
+                    return self.send_json({"ok": True})
+                if action == "reopen":
+                    IX.update_row(number, DESIGNS, status="processed")
+                    return self.send_json({"ok": True})
+                if action == "rewrite":
+                    ok = JOB.start(f"Rewriting the text of design {number}", ["process.py", "--text", number])
+                    return self.send_json({"ok": ok, "error": None if ok else "another job is running"})
+            if path == "/api/process":
+                ok = JOB.start("Processing the inbox", ["process.py"])
+                return self.send_json({"ok": ok, "error": None if ok else "another job is running"})
+            if path == "/api/candidate/keep":
+                return self.send_json({"ok": True, "inbox": keep_candidate(data["batch"], data["id"])})
+            if path == "/api/batch/finish":
+                return self.send_json({"ok": True, "deleted": finish_batch(data["batch"])})
+        except (ValueError, KeyError, OSError) as e:
+            return self.send_json({"error": str(e)}, 400)
+        return self.send_json({"error": "unknown action"}, 404)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-open", action="store_true", help="don't open the browser")
+    args = ap.parse_args()
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError:
+        print(f"Port {args.port} is busy: is the review page already running? Try --port {args.port + 1}")
+        return 1
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"Review page: {url}\nLeave this window open while you review. Stop with Ctrl+C.")
+    if not args.no_open:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

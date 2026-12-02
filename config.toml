@@ -89,3 +89,9 @@ steps = 30
 cfg = 5.0
 sampler = "dpmpp_sde"     # RealVisXL card: DPM++ SDE Karras, 30+ steps
 scheduler = "karras"
+
+[listing_text]
+auto = true          # process.py writes listing.md for each new design (claude -p, your subscription)
+model = "sonnet"     # a Claude model alias; empty = Claude Code's default
+attempts = 3         # tries to pass check_listing before giving up (the last try is saved anyway)
+timeout_s = 300

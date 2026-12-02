@@ -5,7 +5,7 @@
     python status.py 001 listed --url https://www.etsy.com/listing/...
     python status.py 001 --note "reshoot room"
 
-Statuses: processed, approved, draft, listed, printshrimp
+Statuses: processed, approved, rejected, draft, listed, printshrimp
 """
 from __future__ import annotations
 

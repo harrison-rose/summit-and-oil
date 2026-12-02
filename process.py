@@ -1,6 +1,8 @@
 """Summit & Oil: process every painting in inbox/.
 
     python process.py                           process everything in inbox/
+    python process.py --no-text                 ... without writing listing.md
+    python process.py --text 001                (re)write design 001's listing.md with Claude
     python process.py --redo 001                rebuild design 001's listing images (e.g. after adding rooms)
     python process.py --redo 001 --rooms living-sage-01,hallway-sage-01
                                                 ... with the rooms chosen by hand
@@ -9,7 +11,8 @@
     python process.py --set-model NAME          save the chosen model in config.toml
 
 For each painting: designs/NNN-name/ with source/ (original, 4x upscale, provenance),
-print-files/ (A4, A3, A2), listing-images/ (01-09), and a row in designs/index.csv.
+print-files/ (A4, A3, A2), listing-images/ (01-09), listing.md (title, tags, description,
+written by Claude and checked) and a row in designs/index.csv.
 A painting that fails stays in inbox/ and the error is reported.
 """
 from __future__ import annotations
@@ -27,6 +30,7 @@ from PIL import Image
 from pipeline import ROOT, load_config
 from pipeline import index as IX
 from pipeline.listing_images import make_code_images, make_room_images
+from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
 
@@ -118,6 +122,44 @@ def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | No
                       notes="; ".join(n for n in notes if not n.startswith(("01-02:", "03:"))))
 
 
+def write_text(design: Path, number: str, designs_dir: Path, cfg: dict) -> int:
+    """Write listing.md with Claude, report, and record any problem in index.csv notes."""
+    print("  listing text (Claude) ...")
+    note = ""
+    try:
+        res = write_listing(design, cfg)
+    except ListingTextError as e:
+        note = f"listing.md not written: {e}"
+        print(f"  WARNING: {note}\n  Try again later with:  python process.py --text {number}")
+    else:
+        if res.passed:
+            print(f"  listing.md written and checked ({res.attempts} attempt{'s' if res.attempts > 1 else ''})")
+        else:
+            note = f"listing.md fails the check: {'; '.join(res.problems)}"
+            print(f"  WARNING: {note}\n  Fix listing.md by hand, or try again:  python process.py --text {number}")
+        if res.notes and res.notes.strip().lower() != "rooms suit the painting.":
+            print(f"  Claude on the rooms: {res.notes}")
+            note = "; ".join(n for n in (note, f"rooms: {res.notes}") if n)
+    rows = {r["number"]: r for r in IX.read_rows(designs_dir)}
+    row = rows.get(f"{int(number):03d}")
+    if row is not None:
+        old = [n for n in row["notes"].split("; ") if n and not n.startswith(("listing.md ", "rooms: "))]
+        IX.update_row(number, designs_dir, notes="; ".join(old + ([note] if note else [])))
+    return 0 if not note.startswith("listing.md") else 1
+
+
+def text_only(number: str, designs_dir: Path, cfg: dict) -> int:
+    design = IX.find_design(number, designs_dir)
+    if design is None:
+        print(f"No design {int(number):03d} in {designs_dir}")
+        return 1
+    print(f"{design.name}:")
+    status = write_text(design, number, designs_dir, cfg)
+    if (design / "listing.prev.md").exists():
+        print("  (the previous version is in listing.prev.md)")
+    return status
+
+
 def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
          closeup: tuple[int, int] | None) -> int:
     design = IX.find_design(number, designs_dir)
@@ -145,6 +187,8 @@ def main() -> int:
     ap.add_argument("--set-model", metavar="NAME", help="save the chosen Upscayl model in config.toml")
     ap.add_argument("--redo", metavar="NNN", help="rebuild the listing images of an existing design")
     ap.add_argument("--rooms", metavar="HERO,SECOND", help="room ids for images 01-02 and 03")
+    ap.add_argument("--text", metavar="NNN", help="(re)write an existing design's listing.md with Claude")
+    ap.add_argument("--no-text", action="store_true", help="don't write listing.md for new designs")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     args = ap.parse_args()
     cfg = load_config()
@@ -171,6 +215,8 @@ def main() -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
+    if args.text:
+        return text_only(args.text, IX.DESIGNS_DIR, cfg)
     if args.redo:
         return redo(args.redo, IX.DESIGNS_DIR, cfg, rooms, closeup)
 
@@ -189,6 +235,9 @@ def main() -> int:
             if not isinstance(e, (UpscaleError, OSError, ValueError)):
                 traceback.print_exc()
             continue
+        if cfg["listing_text"]["auto"] and not args.no_text:
+            write_text(IX.find_design(row["number"], IX.DESIGNS_DIR), row["number"], IX.DESIGNS_DIR, cfg)
+            row = next(r for r in IX.read_rows(IX.DESIGNS_DIR) if r["number"] == row["number"])
         print(f"  done: designs/{row['number']}-{row['name']} ({row['orientation']})"
               + (f"\n  notes: {row['notes']}" if row["notes"] else ""))
     print(f"\n{len(images) - failed} processed, {failed} failed." if failed else

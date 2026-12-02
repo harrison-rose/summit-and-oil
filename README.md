@@ -6,7 +6,7 @@ The design pipeline for the Summit & Oil Etsy print shop. Drop a finished painti
 - PrintShrimp print files at A4, A3 and A2 (300 DPI, sRGB),
 - 9 Etsy listing images (2800×2100) that show the painting exactly as it will print,
 - a row in `designs\index.csv` to track it,
-- and, with `/process-design` in Claude Code, a checked `listing.md` (title, 13 tags, description).
+- a `listing.md` (title, 13 tags, description) written by Claude and checked against the shop's rules.
 
 The full design, and what comes next, is in [`docs/PLAN.md`](docs/PLAN.md).
 
@@ -40,26 +40,31 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
 ## Everyday use: one painting to a listing
 
 1. Save the finished painting into `inbox\`. The filename becomes the design name: `alpine-valley.png` → `001-alpine-valley`. PNG, JPG, WEBP and JFIF all work.
-2. Process it. Either type this in Claude Code, which also checks the rooms and writes the listing text:
-   ```
-   /process-design
-   ```
-   or run the images-only step yourself:
+2. Process it:
    ```
    .venv\Scripts\python process.py
    ```
-3. Look through `designs\NNN-name\listing-images\` (01 to 09) and read `listing.md`.
-4. Check the listing text (it also runs as part of `/process-design`):
+   This builds everything, including `listing.md`. Claude looks at the painting and its room images, writes the text, and fixes anything that breaks the shop's rules. This runs `claude -p` on your Claude subscription, so Claude Code must be installed and logged in. Claude also says if a room's colours clash with the painting. Clashes and any listing problems are shown, and saved in the design's notes.
+
+   To also get a second look at the rooms and text inside Claude Code, type `/process-design` instead.
+3. Review it on the review page:
    ```
-   .venv\Scripts\python check_listing.py
+   .venv\Scripts\python review.py
    ```
-5. Create the Etsy listing: upload the 9 images in order, and copy the title, tags and description from `listing.md`.
-6. Record it:
+   Your browser opens on the **Listings** tab, with each new design's 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
+   - **Approve** marks the design approved. It is refused while anything breaks the rules.
+   - **Save text** keeps your edits without approving.
+   - **Rewrite with Claude** writes the text again (about 15 seconds).
+   - **Reject** sets the design aside, with an optional reason saved in its notes. The files are kept.
+
+   Leave the PowerShell window open while you use the page; press Ctrl+C in it when you're done. The page only works on this PC. If you add a painting to `inbox\` while the page is open, a **Process inbox** button appears at the top.
+4. Create the Etsy listing: upload the 9 images in order, and copy the title, tags and description from `listing.md`. (Step 12 will make Approve do this for you, as an Etsy draft.)
+5. Record it:
    ```
    .venv\Scripts\python status.py 001 listed --url https://www.etsy.com/listing/...
    ```
 
-Each painting takes about 20 seconds. A painting that fails stays in `inbox\` and the error is shown; nothing half-built is left behind. Running `process.py` with an empty inbox does nothing.
+Each painting takes about 30 seconds. A painting that fails stays in `inbox\` and the error is shown; nothing half-built is left behind. Running `process.py` with an empty inbox does nothing.
 
 ### What each design folder holds
 
@@ -82,11 +87,13 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 | Command | What it does |
 |---|---|
 | `.venv\Scripts\python status.py` | List every design and its status |
-| `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `draft`, `listed`, `printshrimp` |
+| `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `rejected`, `draft`, `listed`, `printshrimp` |
 | `.venv\Scripts\python status.py 001 --note "reshoot rooms"` | Replace a design's notes |
 | `.venv\Scripts\python process.py --redo 001` | Rebuild design 001's listing images, e.g. after adding rooms |
 | `.venv\Scripts\python process.py --redo 001 --rooms living-sage-01,hallway-sage-01` | ... choosing the rooms for 01–02 and 03 yourself |
 | `.venv\Scripts\python process.py --redo 001 --closeup 1200,800` | ... choosing where the texture close-up (04) is taken from |
+| `.venv\Scripts\python process.py --text 001` | Rewrite design 001's `listing.md` with Claude (the old one is kept as `listing.prev.md`) |
+| `.venv\Scripts\python process.py --no-text` | Process the inbox without writing listing text |
 | `.venv\Scripts\python check_listing.py 001` | Check one listing |
 
 ---
@@ -146,6 +153,7 @@ To adjust a room later, run `mark_room.py` on its `.png` again: your saved posit
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |
 | `[comfyui]` | Where ComfyUI is installed, the room model and its generation settings |
 | `[listing]` | Listing rules: title and tag limits, required wording, banned words, the approved AI disclosure |
+| `[listing_text]` | Writing listing text with Claude: on or off, the model (`sonnet`), how many tries to pass the check |
 | `[prices_gbp]` | Your prices. Not used in descriptions; kept for the future Etsy step |
 | `[brand]` | Colours and fonts |
 
@@ -183,9 +191,7 @@ robocopy assets\rooms "$env:OneDrive\Summit and Oil backup\rooms" /E
 
 ## Coming next
 
-Planned in [`docs/PLAN.md`](docs/PLAN.md), steps 10–13:
+Planned in [`docs/PLAN.md`](docs/PLAN.md), steps 12–13:
 
-- **10.** Listing text written automatically inside `process.py`.
-- **11.** A review page: pick painting keepers, approve listings.
 - **12.** Sending approved listings to Etsy as drafts.
 - **13.** The painting generator: from your photos, free photos and theme prompts, with you picking the keepers.
