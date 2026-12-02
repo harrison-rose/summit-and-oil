@@ -67,7 +67,7 @@ textarea.title { min-height: 0; resize: none; }
 .actions .spacer { flex: 1; }
 .notes { margin-top: 10px; font-size: 13px; background: #F3EBDD; border-left: 3px solid var(--ochre); padding: 8px 12px; }
 .status { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 10px; background: var(--line); margin-left: 8px; vertical-align: 4px; }
-.status.approved { background: #D5E8DA; color: var(--ok); }
+.status.approved, .status.draft, .status.listed { background: #D5E8DA; color: var(--ok); }
 .status.rejected { background: #F1D7D0; color: var(--bad); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
 .cand { background: white; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
@@ -82,6 +82,7 @@ textarea.title { min-height: 0; resize: none; }
 #lightbox { position: fixed; inset: 0; background: rgba(20, 26, 28, .92); display: none; align-items: center;
             justify-content: center; z-index: 20; cursor: zoom-out; }
 #lightbox img { max-width: 96vw; max-height: 94vh; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+footer.legal { text-align: center; font-size: 12px; color: var(--grey); padding: 18px 28px 30px; border-top: 1px solid var(--line); }
 #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--slate); color: var(--cream);
          padding: 10px 18px; border-radius: 8px; font-size: 14px; display: none; z-index: 30; max-width: 90vw; }
 #toast.bad { background: var(--bad); }
@@ -104,6 +105,7 @@ textarea.title { min-height: 0; resize: none; }
     <pre class="log" id="joblog"></pre>
   </section>
 </main>
+<footer class="legal">The term &#39;Etsy&#39; is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</footer>
 <div id="lightbox" onclick="this.style.display='none'"><img alt=""></div>
 <div id="toast"></div>
 
@@ -257,8 +259,8 @@ function listingCard(L) {
     try { await post(`/api/listing/${L.number}/rewrite`); toast("Claude is rewriting the text (about 15 seconds)"); load(); }
     catch (err) { toast(err.message, true); } } }, "Rewrite with Claude");
   const approveBtn = el("button", { class: "btn primary", onclick: async () => {
-    try { await post(`/api/listing/${L.number}/approve`, payload()); delete editing[L.number];
-          toast(`${L.number} approved`); load(); }
+    try { const res = await post(`/api/listing/${L.number}/approve`, payload()); delete editing[L.number];
+          toast(`${L.number} approved` + (res.etsy ? `. ${res.etsy}` : ""), res.etsy && res.etsy.startsWith("Not")); load(); }
     catch (err) { if (err.data && err.data.problems) { e.problems = err.data.problems; showChecks(); } toast(err.message, true); } } },
     L.status === "approved" ? "Save and keep approved" : "Approve");
   const rejectBtn = el("button", { class: "btn danger", onclick: async () => {
@@ -274,10 +276,12 @@ function listingCard(L) {
   return el("div", { class: "card" },
     el("div", { class: "listing" },
       el("div", {},
-        el("h2", {}, `${L.number} ${L.name.replace(/-/g, " ")}`, el("span", { class: "status " + L.status }, L.status)),
+        el("h2", {}, `${L.number} ${L.name.replace(/-/g, " ")}`, el("span", { class: "status " + L.status }, L.status === "draft" ? "Etsy draft" : L.status)),
         el("div", { class: "muted small", style: "margin-bottom:10px" }, `${L.date} · source: ${L.source_type} · designs\\${L.folder}`),
         el("div", { class: "hero" }, hero), thumbs,
-        L.notes ? el("div", { class: "notes" }, el("b", {}, "Notes: "), L.notes) : null),
+        L.notes ? el("div", { class: "notes" }, el("b", {}, "Notes: "), L.notes) : null,
+        L.etsy_url ? el("div", { class: "notes" }, el("b", {}, "On Etsy: "),
+                        el("a", { href: L.etsy_url, target: "_blank", rel: "noopener" }, L.etsy_url)) : null),
       el("div", {},
         el("label", {}, "Title", titleCount), title,
         el("label", {}, "Tags", tagCount), el("div", { class: "tags" }, tagInputs.map(t => t.wrap)),

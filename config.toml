@@ -95,3 +95,28 @@ auto = true          # process.py writes listing.md for each new design (claude 
 model = "sonnet"     # a Claude model alias; empty = Claude Code's default
 attempts = 3         # tries to pass check_listing before giving up (the last try is saved anyway)
 timeout_s = 300
+
+[etsy]
+send_on_approve = true     # Approve on the review page sends the listing to Etsy (once etsy_setup.py has run)
+publish = false            # false = create drafts you publish yourself on Etsy; true = publish straight away
+who_made = "i_did"
+when_made = "made_to_order"
+quantity_per_option = 10   # stock shown per size/frame option (made to order, so just a number to sell from)
+redirect_uri = "http://localhost:3003/oauth/redirect"   # must match the Callback URL in your Etsy app exactly
+api_base = "https://api.etsy.com"
+# Variation option names (Etsy doesn't allow brackets in these)
+sizes = { A4 = "A4 - 21 x 29.7 cm", A3 = "A3 - 29.7 x 42 cm", A2 = "A2 - 42 x 59.4 cm" }
+frames = { unframed = "Unframed", black = "Black frame", white = "White frame", oak = "Oak frame" }
+
+[etsy.shop]   # found by etsy_setup.py: run it again to change these
+shop_id = 69453076
+shop_name = "SummitAndOil"
+shipping_profile_id = 322038985628
+shipping_profile = "UK Free Delivery"
+processing_profile_id = 1538135895558
+processing_profile = "made_to_order, None-None days"
+production_partner_id = 5908101
+production_partner = "PrintShrimp"
+return_policy_id = 0
+taxonomy_id = 2078
+category = "Art & Collectibles > Prints > Digital Prints"

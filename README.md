@@ -52,17 +52,17 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
    .venv\Scripts\python review.py
    ```
    Your browser opens on the **Listings** tab, with each new design's 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
-   - **Approve** marks the design approved. It is refused while anything breaks the rules.
+   - **Approve** marks the design approved and, once Etsy is connected (see [Etsy](#etsy)), sends it to Etsy as a draft: the title, tags and description, the 9 images in order, and the 12 size and frame options with your prices. Progress shows at the bottom of the page, and the design's card then links to the draft. Approve is refused while anything breaks the rules.
    - **Save text** keeps your edits without approving.
    - **Rewrite with Claude** writes the text again (about 15 seconds).
    - **Reject** sets the design aside, with an optional reason saved in its notes. The files are kept.
 
    Leave the PowerShell window open while you use the page; press Ctrl+C in it when you're done. The page only works on this PC. If you add a painting to `inbox\` while the page is open, a **Process inbox** button appears at the top.
-4. Create the Etsy listing: upload the 9 images in order, and copy the title, tags and description from `listing.md`. (Step 12 will make Approve do this for you, as an Etsy draft.)
-5. Record it:
+4. Open the draft on Etsy (Shop Manager > Listings > Drafts, or the link on the review page), check it, and press **Publish**. Then record it as live:
    ```
    .venv\Scripts\python status.py 001 listed --url https://www.etsy.com/listing/...
    ```
+   If Etsy isn't connected yet, Approve only approves; create the listing by hand from the 9 images and `listing.md`.
 
 Each painting takes about 30 seconds. A painting that fails stays in `inbox\` and the error is shown; nothing half-built is left behind. Running `process.py` with an empty inbox does nothing.
 
@@ -142,6 +142,60 @@ To adjust a room later, run `mark_room.py` on its `.png` again: your saved posit
 
 ---
 
+## Etsy
+
+Connecting the pipeline to your shop is done once. Etsy's API is free; normal listing fees still apply.
+
+1. **Register an app** on Etsy's developer site, signed in as your shop. Use the seller app form, which is for your own shop only and is usually approved within minutes: https://www.etsy.com/developers/register-seller-app. If Etsy says you aren't eligible, use https://www.etsy.com/developers/register instead, which takes longer to review. Give it any name, e.g. "Summit and Oil pipeline".
+2. In **Manage your apps** (https://www.etsy.com/developers/your-apps), open the app and set its **Callback URL** to exactly:
+   ```
+   http://localhost:3003/oauth/redirect
+   ```
+3. When the app is approved, copy its **Keystring** and **Shared secret** into a file called `.env` in the project folder (git never commits it), like this:
+   ```
+   ETSY_KEYSTRING=your-keystring
+   ETSY_SHARED_SECRET=your-shared-secret
+   ```
+   To create the file, run this, then paste the two lines into Notepad and save:
+   ```
+   notepad .env
+   ```
+4. In Etsy's **Shop Manager > Settings**, make sure the shop has:
+   - a **delivery (shipping) profile** for free tracked UK delivery,
+   - a **processing profile**: made to order, 1–2 days (matching "dispatched in 1–2 working days"),
+   - **PrintShrimp** as a **production partner**.
+5. Connect:
+   ```
+   .venv\Scripts\python etsy_setup.py
+   ```
+   Your browser opens Etsy: sign in and grant access. The command lists your shop's profiles and partners, and saves the ones it will use in `config.toml [etsy.shop]`. Read what it picked; to choose a different one, run it again with its id, e.g. `--shipping 123`. It changes nothing on Etsy.
+
+After that, **Approve** on the review page sends each listing as a draft. You can also send one yourself:
+```
+.venv\Scripts\python send_to_etsy.py 001
+```
+If sending stops part-way (no internet, an Etsy error), approve or send again: it carries on from where it stopped and never makes a second listing. The sign-in lasts 90 days from your last send; if it runs out, run `etsy_setup.py` again.
+
+### Etsy API terms
+
+The tool follows Etsy's API Terms of Use:
+
+- **Own shop only:** it reads and edits your own shop's listings and settings. Its permissions are only `listings_r listings_w shops_r`, so it can't see buyers, orders, addresses or other sellers.
+- **No scraping:** it uses only the public API, never Etsy's web pages or internal feeds.
+- **Light use:** about a dozen requests per listing, well under Etsy's 10,000 a day. If Etsy says to slow down, it waits and tries again.
+- **Stored data:** nothing from Etsy is kept except your own listing IDs and links, and your shop's setting IDs.
+- **Secrets:** the keys and sign-in are kept off git, in `.env` and `.etsy-tokens.json`. No Etsy password is ever stored.
+- **Required notice:** the review page, the sign-in page and `etsy_setup.py` show Etsy's notice.
+- **No Etsy branding:** there's no Etsy logo or Etsy styling.
+
+Terms and privacy for this tool: it is a private tool, used only by the owner of the Summit and Oil shop. It collects no one's personal data; questions go to the shop owner through the Summit and Oil Etsy shop.
+
+The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.
+
+**Check your first draft carefully on Etsy**: the category, the size and frame options and prices, the production partner, and the delivery and processing profiles. The pipeline was tested against a stand-in for Etsy, so the first real draft is the real test. Once you trust the drafts, set `publish = true` in `config.toml [etsy]` and Approve will publish straight away.
+
+---
+
 ## Settings (`config.toml`)
 
 | Section | What it controls |
@@ -154,7 +208,8 @@ To adjust a room later, run `mark_room.py` on its `.png` again: your saved posit
 | `[comfyui]` | Where ComfyUI is installed, the room model and its generation settings |
 | `[listing]` | Listing rules: title and tag limits, required wording, banned words, the approved AI disclosure |
 | `[listing_text]` | Writing listing text with Claude: on or off, the model (`sonnet`), how many tries to pass the check |
-| `[prices_gbp]` | Your prices. Not used in descriptions; kept for the future Etsy step |
+| `[etsy]` | Sending to Etsy: on Approve or not, draft or publish, option names, stock per option; `[etsy.shop]` is filled in by `etsy_setup.py` |
+| `[prices_gbp]` | Your prices, used for the Etsy size and frame options. Never written in descriptions |
 | `[brand]` | Colours and fonts |
 
 ### Choosing the upscale model again
@@ -191,7 +246,6 @@ robocopy assets\rooms "$env:OneDrive\Summit and Oil backup\rooms" /E
 
 ## Coming next
 
-Planned in [`docs/PLAN.md`](docs/PLAN.md), steps 12–13:
+Planned in [`docs/PLAN.md`](docs/PLAN.md), step 13:
 
-- **12.** Sending approved listings to Etsy as drafts.
 - **13.** The painting generator: from your photos, free photos and theme prompts, with you picking the keepers.

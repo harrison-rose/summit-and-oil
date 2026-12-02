@@ -31,6 +31,7 @@ from urllib.parse import unquote, urlparse
 
 from pipeline import ROOT, load_config
 from pipeline import index as IX
+from pipeline.etsy import is_ready as etsy_ready
 from pipeline.listing_text import check, format_listing, parse, source_type_for
 
 PAGE = ROOT / "pipeline" / "review_page.html"
@@ -87,7 +88,7 @@ def listing_state(design: Path, row: dict, cfg: dict) -> dict:
     images = sorted((design / "listing-images").glob("*.jpg"))
     return {
         "number": row["number"], "name": row["name"], "status": row["status"], "date": row["date"],
-        "notes": row["notes"], "source_type": stype, "folder": design.name,
+        "notes": row["notes"], "source_type": stype, "folder": design.name, "etsy_url": row["etsy_url"],
         "images": [f"/file/{design.name}/listing-images/{p.name}" for p in images],
         "has_text": listing is not None,
         "title": listing["title"] if listing else "", "tags": listing["tags"] if listing else [],
@@ -253,8 +254,17 @@ class Handler(BaseHTTPRequestHandler):
                     problems = save_listing(number, data, cfg)
                     if problems:
                         return self.send_json({"problems": problems, "error": "fix the problems before approving"}, 400)
-                    IX.update_row(number, DESIGNS, status="approved")
-                    return self.send_json({"ok": True})
+                    row = next(r for r in IX.read_rows(DESIGNS) if r["number"] == f"{int(number):03d}")
+                    if row["status"] not in ("draft", "listed"):         # already on Etsy: just keep the text
+                        IX.update_row(number, DESIGNS, status="approved")
+                    if not cfg["etsy"]["send_on_approve"] or row["status"] in ("draft", "listed"):
+                        return self.send_json({"ok": True, "etsy": ""})
+                    missing = etsy_ready(cfg)
+                    if missing:
+                        return self.send_json({"ok": True, "etsy": f"Not sent to Etsy: {missing}"})
+                    ok = JOB.start(f"Sending design {number} to Etsy", ["send_to_etsy.py", number])
+                    return self.send_json({"ok": True, "etsy": "Sending to Etsy ..." if ok else
+                                           "Not sent to Etsy yet: another job is running. Approve again when it's done."})
                 if action == "reject":
                     row = IX.update_row(number, DESIGNS, status="rejected")
                     reason = " ".join((data.get("reason") or "").split())
