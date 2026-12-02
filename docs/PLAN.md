@@ -160,7 +160,7 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 9. **Done.** ComfyUI and RealVisXL V5.0 installed in `C:\ComfyUI`, `comfy.py`, `workflows/room_sdxl.json`, the room recipes and `generate_rooms.py`; furniture detection improved for generated rooms; `--accept` remembers what it accepted. You accepted living-sage-02 to 04.
 10. **Done.** `pipeline/listing_text.py` (the rules, shared with `check_listing.py`, and the writer), `process.py` writes `listing.md` for every new design, `--text NNN`, `--no-text`; `/process-design` now reviews instead of writing.
 11. **Done.** `review.py` and `pipeline/review_page.html`: both queues, live checking, Approve / Reject / Rewrite, Process inbox, the `rejected` status. Tested with a sample painting batch until the generator exists.
-12. **Built; you connect your shop.** `pipeline/etsy.py`, `etsy_setup.py`, `send_to_etsy.py`, Approve sending from the review page. Tested against a stand-in Etsy server (sign-in with PKCE, token refresh, setup, a send that fails part-way and resumes); the first real draft is checked by hand on Etsy.
+12. **Done.** `pipeline/etsy.py`, `etsy_setup.py`, `send_to_etsy.py`, Approve sending from the review page, Etsy's API-terms notice. Tested against a stand-in Etsy server, then for real: shop connected and 001-alpine-valley sent as a draft.
 13. Painting generator, provenance and disclosures. **You approve the disclosure wording and the house style.**
 
 Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
