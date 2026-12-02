@@ -89,6 +89,21 @@ class ComfyUI:
             time.sleep(2)
         raise ComfyError(f"ComfyUI did not start within {self.cfg['comfyui']['start_timeout_s']} s: see {log_path}")
 
+    def upload_image(self, path: Path, name: str | None = None) -> str:
+        """Copy an image into ComfyUI's input folder (for LoadImage). Returns the name to use."""
+        boundary = uuid.uuid4().hex
+        name = name or path.name
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n"
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"{name}\"\r\n"
+                f"Content-Type: application/octet-stream\r\n\r\n").encode() + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        req = urllib.request.Request(self.url + "/upload/image", data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read())["name"]
+        except urllib.error.HTTPError as e:
+            raise ComfyError(f"ComfyUI refused the photo upload: {e.read().decode(errors='replace')[:300]}") from e
+
     def run(self, workflow: dict, timeout: float = 600) -> list[Image.Image]:
         """Queue a workflow (API format) and return its output images."""
         body = json.dumps({"prompt": workflow, "client_id": uuid.uuid4().hex}).encode()

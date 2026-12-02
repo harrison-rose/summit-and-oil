@@ -71,10 +71,12 @@ required = [
 ]
 banned = ["£", "GBP", "Royal Mail"]
 
-# AI disclosure per source type (index.csv source_type). Only approved wording goes here;
-# the generator's wordings (cc0_photo, own_photo, prompt) are added once you approve them (build step 13).
+# AI disclosure per source type (index.csv source_type), approved by you. Copied word for word into listings.
 [listing.disclosures]
 manual = "An AI-assisted digital artwork created from a landscape photograph, refined through several rounds of edits. Not hand-painted."
+own_photo = "An AI-assisted digital artwork created from a landscape photograph and selected by the artist. Not hand-painted."
+cc0_photo = "An AI-assisted digital artwork created from a landscape photograph and selected by the artist. Not hand-painted."
+prompt = "An AI-assisted digital artwork created from the artist's written description and selected by the artist. Not hand-painted."
 
 [comfyui]
 dir = 'C:\ComfyUI\ComfyUI_windows_portable'   # the unpacked portable build
@@ -120,3 +122,32 @@ production_partner = "PrintShrimp"
 return_policy_id = 0
 taxonomy_id = 2078
 category = "Art & Collectibles > Prints > Digital Prints"
+
+[paintings]
+checkpoint = "sd_xl_base_1.0.safetensors"            # SDXL 1.0 base, licence CreativeML Open RAIL++-M
+controlnet = "xinsir-controlnet-canny-sdxl-1.0.safetensors"   # xinsir, licence Apache 2.0
+width = 1216               # close to the A ratio; portrait swaps these
+height = 832
+hires_scale = 1.5          # second pass at 1824x1248, so the 4x upscale is over 300 DPI at A2
+steps = 30
+hires_steps = 20
+hires_denoise = 0.45
+cfg = 6.0
+sampler = "dpmpp_2m"
+scheduler = "karras"
+control_strength = 0.85    # how closely a photo's outlines are kept (0-1)
+control_end = 0.8          # ... for this share of the steps, then the style takes over
+photo_denoise = 0.7        # how much a photo is repainted (1 = only its outlines kept, lower = more of its colours)
+canny_low = 0.15           # edge detection thresholds (0-1): lower finds more edges
+canny_high = 0.45
+min_sharpness = 60         # Laplacian variance below this = too blurry, dropped
+duplicate_distance = 6     # perceptual-hash bits: closer than this to another painting = duplicate, dropped
+photo_distance = 8         # ... closer than this to the source photo = too little changed, dropped
+house_style = "classic"    # chosen from the style sheet
+negative = "photo, photograph, photorealistic, 3d render, cgi, digital art, airbrushed, smooth plastic, text, signature, watermark, logo, frame, border, people, person, animals, buildings, cars, road, power lines, lowres, blurry, jpeg artifacts, oversaturated, neon, hdr"
+
+[paintings.styles]
+classic = "traditional oil painting on canvas, rich impasto brushstrokes, visible palette-knife texture, warm golden light, deep natural colours, painterly detail, fine art landscape painting"
+romantic = "romantic 19th-century landscape oil painting, luminous atmospheric light, soft glazed layers, majestic scale, delicate fine brushwork, gallery masterpiece"
+impressionist = "loose plein air oil painting, impressionist broken brushwork, vibrant fresh daylight colours, bold confident strokes, painted outdoors, textured canvas"
+modern = "contemporary oil painting, muted earthy palette of sage green, ochre, slate blue and cream, simplified calm shapes, soft matte paint texture, minimal serene composition"

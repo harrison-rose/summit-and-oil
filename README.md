@@ -32,14 +32,52 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
    - Download the portable NVIDIA build from https://github.com/Comfy-Org/ComfyUI/releases/latest/download/ComfyUI_windows_portable_nvidia.7z and unpack it with 7-Zip into `C:\ComfyUI\`.
    - Download `RealVisXL_V5.0_fp16.safetensors` from https://huggingface.co/SG161222/RealVisXL_V5.0 into `C:\ComfyUI\ComfyUI_windows_portable\ComfyUI\models\checkpoints\`.
 
-   You never need to start ComfyUI yourself: `generate_rooms.py` starts and stops it. If you install it somewhere else, change `config.toml [comfyui] dir`.
+   - For paintings (about 9.4 GB more):
+     - Download `sd_xl_base_1.0.safetensors` from https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0 into the same `checkpoints\` folder.
+     - Download `diffusion_pytorch_model.safetensors` from https://huggingface.co/xinsir/controlnet-canny-sdxl-1.0, save it as `xinsir-controlnet-canny-sdxl-1.0.safetensors` in `...\ComfyUI\models\controlnet\`.
+
+   You never need to start ComfyUI yourself: `generate_rooms.py` and `generate_paintings.py` start and stop it. If you install it somewhere else, change `config.toml [comfyui] dir`.
 5. **Restore your backups** of `designs\` and `assets\rooms\` (see [Backups](#backups)). Room images are not in git; only their positions and tags (`assets\rooms\rooms.json`) are.
+
+---
+
+## Making paintings
+
+The generator paints mountain landscapes on this PC, using ComfyUI with SDXL. It's free and you can make as many as you like. You pick the keepers.
+
+1. Generate a batch, either from a **theme** (written scenes in `sources\themes.toml`: Alps, Lake District, Highlands, Dolomites, Eryri):
+   ```
+   .venv\Scripts\python generate_paintings.py --theme alps --count 12
+   ```
+   or from **photos**. Put your own photos in `sources\photos\own\`. Free photos go in `sources\photos\cc0\`, each with a `.json` file next to it giving the `url`, `author` and `licence`; photos without one are skipped. Then run:
+   ```
+   .venv\Scripts\python generate_paintings.py --photos --count 4
+   ```
+   To steer a photo's painting (season, light), add a `.json` next to it with a short description, for example `{"description": "a green summer alpine valley with snowy peaks"}`. Free photos put it in the same `.json` as their licence.
+
+   Each painting takes about 40 seconds. Blurry results, near-duplicates and results too close to the source photo are dropped automatically, into the batch's `rejected\` folder.
+2. Open the review page and go to the **Paintings** tab:
+   ```
+   .venv\Scripts\python review.py
+   ```
+   Click a painting to see it large. **Keep** the good ones; they move into `inbox\` with their record of how they were made. Then **Finish batch** deletes the rest.
+3. Press **Process inbox** at the top of the page, and the kept paintings become listings (below). Each listing uses the AI disclosure for how its painting was made.
+
+Other options: `--portrait` for tall paintings, `--style romantic` to try another style for one batch, and `--list` to see the themes, styles and photos. To add a theme, copy a `[[theme]]` block in `sources\themes.toml`.
+
+**The house style** is set in `config.toml [paintings] house_style`. To compare the styles again, paint the same two scenes in every style, then save your choice:
+```
+.venv\Scripts\python generate_paintings.py --style-sheet
+```
+```
+.venv\Scripts\python generate_paintings.py --set-style classic
+```
 
 ---
 
 ## Everyday use: one painting to a listing
 
-1. Save the finished painting into `inbox\`. The filename becomes the design name: `alpine-valley.png` → `001-alpine-valley`. PNG, JPG, WEBP and JFIF all work.
+1. Save the finished painting into `inbox\`, or keep one on the review page's Paintings tab. The filename becomes the design name: `alpine-valley.png` → `001-alpine-valley`. PNG, JPG, WEBP and JFIF all work.
 2. Process it:
    ```
    .venv\Scripts\python process.py
@@ -232,7 +270,7 @@ These folders are **not** in git, because they are large. Back them up yourself,
 
 - `designs\`: every design, its print files, listing images and `listing.md`, and `index.csv`
 - `assets\rooms\`: the room images (`rooms.json` and `room-prompts.toml` are in git, but the images are not)
-- `sources\photos\`: source photos for the painting generator (when that is built)
+- `sources\photos\`: source photos for the painting generator (`themes.toml` is in git)
 
 This copies them into OneDrive, adding new and changed files and never deleting anything there:
 ```
@@ -244,8 +282,12 @@ robocopy assets\rooms "$env:OneDrive\Summit and Oil backup\rooms" /E
 
 ---
 
-## Coming next
+## The whole flow
 
-Planned in [`docs/PLAN.md`](docs/PLAN.md), step 13:
+1. `generate_paintings.py` makes candidates.
+2. You **Keep** the good ones on the review page.
+3. **Process inbox** builds the print files, listing images and checked text.
+4. You **Approve**, and a draft appears on Etsy.
+5. You **Publish** on Etsy.
 
-- **13.** The painting generator: from your photos, free photos and theme prompts, with you picking the keepers.
+The full design is in [`docs/PLAN.md`](docs/PLAN.md).

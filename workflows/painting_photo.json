@@ -1,0 +1,23 @@
+{
+  "_comment": "SDXL oil painting from a photo: the photo's edges (Canny) guide the composition through ControlNet, and painting starts from the photo itself (denoise {{photo_denoise}}) so its colours carry through; then a hi-res pass. Filled in by generate_paintings.py.",
+  "4": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "{{checkpoint}}"}},
+  "20": {"class_type": "LoadImage", "inputs": {"image": "{{photo}}"}},
+  "21": {"class_type": "ImageScale", "inputs": {"image": ["20", 0], "upscale_method": "lanczos", "width": "{{width}}", "height": "{{height}}", "crop": "center"}},
+  "22": {"class_type": "Canny", "inputs": {"image": ["21", 0], "low_threshold": "{{canny_low}}", "high_threshold": "{{canny_high}}"}},
+  "23": {"class_type": "ControlNetLoader", "inputs": {"control_net_name": "{{controlnet}}"}},
+  "5": {"class_type": "VAEEncode", "inputs": {"pixels": ["21", 0], "vae": ["4", 2]}},
+  "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{positive}}", "clip": ["4", 1]}},
+  "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{negative}}", "clip": ["4", 1]}},
+  "24": {"class_type": "ControlNetApplyAdvanced", "inputs": {
+    "positive": ["6", 0], "negative": ["7", 0], "control_net": ["23", 0], "image": ["22", 0],
+    "strength": "{{control_strength}}", "start_percent": 0.0, "end_percent": "{{control_end}}", "vae": ["4", 2]}},
+  "3": {"class_type": "KSampler", "inputs": {
+    "seed": "{{seed}}", "steps": "{{steps}}", "cfg": "{{cfg}}", "sampler_name": "{{sampler}}", "scheduler": "{{scheduler}}",
+    "denoise": "{{photo_denoise}}", "model": ["4", 0], "positive": ["24", 0], "negative": ["24", 1], "latent_image": ["5", 0]}},
+  "10": {"class_type": "LatentUpscaleBy", "inputs": {"samples": ["3", 0], "upscale_method": "bislerp", "scale_by": "{{hires_scale}}"}},
+  "11": {"class_type": "KSampler", "inputs": {
+    "seed": "{{seed}}", "steps": "{{hires_steps}}", "cfg": "{{cfg}}", "sampler_name": "{{sampler}}", "scheduler": "{{scheduler}}",
+    "denoise": "{{hires_denoise}}", "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["10", 0]}},
+  "8": {"class_type": "VAEDecode", "inputs": {"samples": ["11", 0], "vae": ["4", 2]}},
+  "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "summit-painting", "images": ["8", 0]}}
+}

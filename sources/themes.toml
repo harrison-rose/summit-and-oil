@@ -1,0 +1,54 @@
+# Painting themes for generate_paintings.py --theme <id>.
+# A batch cycles through a theme's scenes, so one batch doesn't fill the shop with
+# near-identical views. Each scene's name becomes the design name when you keep it.
+# The house style (config.toml [paintings]) is added to every prompt.
+
+[[theme]]
+id = "alps"
+name = "The Alps"
+scenes = [
+  { name = "alpine-valley-golden-hour", prompt = "a high alpine valley at golden hour, snow-capped peaks catching the last warm light, a grassy meadow with wildflowers in the foreground, dark pine forest on the slopes" },
+  { name = "alpine-lake-morning", prompt = "a still turquoise alpine lake at dawn, jagged snowy mountains reflected in the water, larch trees on the shore, soft morning mist" },
+  { name = "pyramid-peak-sunrise", prompt = "a lone pyramid-shaped mountain peak glowing pink at sunrise above a dark valley, wisps of cloud, snowfields" },
+  { name = "alpine-meadow-summer", prompt = "a summer alpine meadow full of wildflowers, a winding footpath leading towards distant glaciers, puffy white clouds, bright clear sky" },
+  { name = "alpine-autumn-larches", prompt = "golden autumn larch trees on a mountainside, snow dusting the high peaks, a small mountain stream, crisp blue sky" },
+  { name = "alpine-winter-evening", prompt = "a quiet snowy alpine valley in winter at dusk, deep blue shadows, the last pink light on the summits, snow-laden fir trees" },
+]
+
+[[theme]]
+id = "lake-district"
+name = "The Lake District"
+scenes = [
+  { name = "lakeland-fells-morning", prompt = "rolling Lake District fells above a calm lake in the morning, soft mist on the water, dry stone walls, green and russet bracken" },
+  { name = "lakeland-tarn-evening", prompt = "a small mountain tarn among rugged fells at evening, golden light on the hills, still water reflecting the sky" },
+  { name = "lakeland-autumn-valley", prompt = "a Lake District valley in autumn, copper bracken and golden trees, a stone bridge over a stream, dramatic clouds over the fells" },
+  { name = "lakeland-winter-fells", prompt = "snow-capped Lake District fells in winter, a frozen lake edge, pale winter sun low in the sky, bare trees" },
+]
+
+[[theme]]
+id = "highlands"
+name = "The Scottish Highlands"
+scenes = [
+  { name = "highland-glen-light", prompt = "a wide Scottish Highland glen with sunbeams breaking through heavy clouds, purple heather, a winding river, steep mountains" },
+  { name = "highland-loch-dawn", prompt = "a misty Highland loch at dawn, dark mountains rising from the water, a lone Scots pine on the shore, soft pink sky" },
+  { name = "highland-heather-summer", prompt = "a hillside covered in blooming purple heather in late summer, distant blue mountains, big sky with white clouds" },
+  { name = "highland-winter-peaks", prompt = "snowy Highland mountains in winter under a clear cold sky, golden grasses in the foreground, a frozen burn" },
+]
+
+[[theme]]
+id = "dolomites"
+name = "The Dolomites"
+scenes = [
+  { name = "dolomites-spires-sunset", prompt = "towering pale limestone spires of the Dolomites glowing orange and pink at sunset, green alpine pastures below" },
+  { name = "dolomites-lake-reflection", prompt = "an emerald mountain lake surrounded by forest, with jagged Dolomite peaks reflected in the still water, morning light" },
+  { name = "dolomites-autumn-pass", prompt = "a high mountain pass in autumn with rocky Dolomite towers, golden larches and a winding path, crisp clear air" },
+]
+
+[[theme]]
+id = "eryri"
+name = "Eryri (Snowdonia)"
+scenes = [
+  { name = "eryri-ridge-morning", prompt = "rugged Welsh mountains with a sharp rocky ridge in morning light, a glacial lake below, rough grass and scattered boulders" },
+  { name = "eryri-valley-autumn", prompt = "a deep Welsh mountain valley in autumn, russet hillsides, a slate-grey lake, low clouds drifting over the peaks" },
+  { name = "eryri-winter-summit", prompt = "a snowy Welsh mountain summit under a dramatic winter sky, rime ice on rocks, distant peaks fading into haze" },
+]
