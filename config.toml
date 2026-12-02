@@ -75,3 +75,17 @@ banned = ["£", "GBP", "Royal Mail"]
 # the generator's wordings (cc0_photo, own_photo, prompt) are added once you approve them (build step 13).
 [listing.disclosures]
 manual = "An AI-assisted digital artwork created from a landscape photograph, refined through several rounds of edits. Not hand-painted."
+
+[comfyui]
+dir = 'C:\ComfyUI\ComfyUI_windows_portable'   # the unpacked portable build
+url = "http://127.0.0.1:8188"
+start_timeout_s = 240
+
+[comfyui.rooms]
+checkpoint = "RealVisXL_V5.0_fp16.safetensors"   # licence: openrail++ (outputs usable commercially)
+width = 1152            # SDXL's native 4:3-ish size; mark_room upscales accepted rooms
+height = 896
+steps = 30
+cfg = 5.0
+sampler = "dpmpp_sde"     # RealVisXL card: DPM++ SDE Karras, 30+ steps
+scheduler = "karras"

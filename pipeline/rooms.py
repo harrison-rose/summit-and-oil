@@ -7,6 +7,7 @@ The frame is drawn around that box by frames.py.
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from PIL import Image
 from . import ROOT
 from .frames import make_frame, place_on_wall
 from .printfiles import A_RATIO, a_ratio_crop
+from .upscale import upscale
 
 ROOMS_DIR = ROOT / "assets" / "rooms"
 ROOMS_JSON = ROOMS_DIR / "rooms.json"
@@ -81,6 +83,68 @@ def save_room(room: Room, path: Path = ROOMS_JSON) -> None:
     data = {"rooms": [asdict(r) for r in rooms]}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+MIN_SIZE = (2800, 2100)   # listing image size: smaller rooms are upscaled
+
+
+# ---------- preparing the room image ----------
+
+def _show(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+
+def prepare_room(src: Path, cfg: dict) -> Path:
+    """Make sure the room lives in assets/rooms/ and is at least listing-image size.
+
+    Small images are upscaled with Upscayl; the original is kept in assets/rooms/originals/.
+    """
+    src = src.resolve()
+    ROOMS_DIR.mkdir(parents=True, exist_ok=True)
+    dst = ROOMS_DIR / f"{src.stem}.png"
+    with Image.open(src) as im:
+        size = im.size
+    if size[0] >= MIN_SIZE[0] and size[1] >= MIN_SIZE[1]:
+        if src != dst:
+            with Image.open(src) as im:
+                im.convert("RGB").save(dst)
+            if src.parent == ROOMS_DIR:   # e.g. a .jpg saved into assets/rooms: keep it in originals/
+                (ROOMS_DIR / "originals").mkdir(exist_ok=True)
+                shutil.move(src, ROOMS_DIR / "originals" / src.name)
+            print(f"Saved {_show(dst)}")
+        return dst
+
+    originals = ROOMS_DIR / "originals"
+    originals.mkdir(exist_ok=True)
+    kept = originals / src.name
+    if src != kept:
+        shutil.copy2(src, kept) if src.parent != ROOMS_DIR else shutil.move(src, kept)
+    model = cfg["rooms"]["upscale_model"]
+    print(f"Room is {size[0]}x{size[1]}, smaller than {MIN_SIZE[0]}x{MIN_SIZE[1]}: upscaling with "
+          f"{model} (original kept in {_show(kept)}) ...")
+    tmp = ROOMS_DIR / f"{src.stem}.upscaling.png"
+    upscale(kept, tmp, cfg, model=model)
+    with Image.open(tmp) as up:
+        # shrink back so the room is comfortably above listing size, not 4x huge
+        factor = 1.15 / min(up.width / MIN_SIZE[0], up.height / MIN_SIZE[1])
+        factor = min(factor, 1.0)
+        up.convert("RGB").resize((round(up.width * factor), round(up.height * factor)), Image.LANCZOS).save(dst)
+    tmp.unlink()
+    print(f"Saved {_show(dst)}")
+    return dst
+
+
+def default_painting() -> Path | None:
+    """A painting to preview rooms with: the first in inbox/, else the newest design's original."""
+    inbox = sorted(p for p in (ROOT / "inbox").glob("*") if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".jfif"})
+    if inbox:
+        return inbox[0]
+    originals = sorted((ROOT / "designs").glob("[0-9]*-*/source/original.*"))
+    return originals[-1] if originals else None
 
 
 # ---------- geometry ----------
@@ -157,30 +221,34 @@ def _analyse(img: Image.Image, width: int = 800):
     dx = cv2.Sobel(grey, cv2.CV_32F, 1, 0, ksize=3)
     dy = cv2.Sobel(grey, cv2.CV_32F, 0, 1, ksize=3)
     texture = cv2.blur(np.hypot(dx, dy), (9, 9))
-    # horizontal edges: strong vertical gradient, with small gaps bridged
+    # horizontal edges: strong change top-to-bottom, more than side-to-side
+    # (feathery decor like dried grasses has edges in every direction)
     ady = np.abs(dy)
-    strong = (ady > max(np.percentile(ady, 92), 6.0)).astype(np.uint8)
-    strong = cv2.dilate(strong, np.ones((3, 15), np.uint8))
+    adx = cv2.blur(np.abs(dx), (5, 5))
+    strong = ((ady > max(np.percentile(ady, 92), 6.0)) & (ady > adx)).astype(np.uint8)
     return s, texture, strong
 
 
-def _longest_run(row: np.ndarray) -> tuple[int, int]:
-    best, start, best_span = 0, None, (0, 0)
-    for i, v in enumerate(np.append(row, 0)):
-        if v and start is None:
-            start = i
-        elif not v and start is not None:
-            if i - start > best:
-                best, best_span = i - start, (start, i)
-            start = None
-    return best_span
+def _longest_run(row: np.ndarray, max_gap: int = 0) -> tuple[int, int]:
+    """(start, end) of the longest run of set pixels, bridging gaps up to max_gap wide."""
+    xs = np.flatnonzero(row)
+    if xs.size == 0:
+        return (0, 0)
+    best, start, prev = (0, 0), xs[0], xs[0]
+    for x in list(xs[1:]) + [10**9]:
+        if x - prev > max_gap + 1:
+            if prev + 1 - start > best[1] - best[0]:
+                best = (int(start), int(prev + 1))
+            start = x
+        prev = x
+    return best
 
 
 RAIL_FRAC = 0.70        # horizontal lines at least this share of the width are rails/panelling, not furniture
 
 
 def detect_furniture(img: Image.Image) -> tuple[list[int] | None, int | None]:
-    """Find the furniture top below the wall: the highest long horizontal edge in the
+    """Find the furniture top below the wall: the highest strong horizontal line in the
     lower part of the image that is not a wall-wide line. Also returns the lowest
     wall-wide line above the furniture (dado rail / panelling top), if any.
     Results in room pixels: ([x0, x1, top] or None, rail_y or None)."""
@@ -188,22 +256,31 @@ def detect_furniture(img: Image.Image) -> tuple[list[int] | None, int | None]:
     h, w = strong.shape
     band = max(h // 100, 2)       # look at a few rows at once: real edges are not one pixel row
     runs = []
-    for y in range(int(h * 0.35), int(h * 0.92)):
+    for y in range(int(h * 0.35), int(h * 0.95)):
         rows = strong[max(y - band, 0):y + band + 1].max(0)
-        runs.append((y, *_longest_run(rows)))
-    furniture, rail = None, None
-    for i, (y, x0, x1) in enumerate(runs):
-        length = x1 - x0
-        if length >= RAIL_FRAC * w:
-            rail = y              # a wall-wide line (dado rail, panelling) above the furniture
+        runs.append((y, *_longest_run(rows, int(0.03 * w))))   # bridge objects standing on the top
+    # group neighbouring rows into lines: (top y, x0, x1) using each group's widest run
+    lines, group = [], []
+    for y, x0, x1 in runs + [(None, 0, 0)]:
+        if y is not None and x1 - x0 >= 0.18 * w:
+            group.append((y, x0, x1))
             continue
-        if length >= 0.18 * w:
-            # the top edge is often broken by objects standing on it: take the widest run
-            # within a short distance below the first hit, but keep the first hit's height
-            near = [r for r in runs[i:i + max(int(h * 0.012), 3)] if r[2] - r[1] < RAIL_FRAC * w]
-            _, nx0, nx1 = max(near, key=lambda r: r[2] - r[1])
-            furniture = [nx0, nx1, y]
-            break
+        if group:
+            _, gx0, gx1 = max(group[:max(int(h * 0.015), 3)], key=lambda r: r[2] - r[1])
+            lines.append((group[0][0], gx0, gx1))
+            group = []
+    rails = [ln for ln in lines if ln[2] - ln[1] >= RAIL_FRAC * w]
+    floor = max((ln[0] for ln in rails), default=None)    # the lowest wall-wide line: skirting / floor
+    pieces = [ln for ln in lines if ln[2] - ln[1] < RAIL_FRAC * w and (floor is None or ln[0] < floor)]
+    furniture, rail = None, None
+    if pieces:
+        # the furniture top: the highest strong line (at least 60% of the longest);
+        # short fragments above it (books, vases) are ignored
+        longest = max(ln[2] - ln[1] for ln in pieces)
+        top = next(ln for ln in pieces if ln[2] - ln[1] >= 0.6 * longest)
+        furniture = [top[1], top[2], top[0]]
+        above = [ln[0] for ln in rails if ln[0] < top[0]]
+        rail = max(above) if above else None   # the lowest wall-wide line above the furniture
     to_room = lambda v: int(round(v / s))  # noqa: E731
     return ([to_room(v) for v in furniture] if furniture else None,
             to_room(rail) if rail is not None else None)

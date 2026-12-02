@@ -28,7 +28,12 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
    ```
    .venv\Scripts\python -m pip install -r requirements.txt
    ```
-4. **Restore your backups** of `designs\` and `assets\rooms\` (see [Backups](#backups)). Room images are not in git; only their positions and tags (`assets\rooms\rooms.json`) are.
+4. **ComfyUI and the room model** (for generating rooms; about 9 GB):
+   - Download the portable NVIDIA build from https://github.com/Comfy-Org/ComfyUI/releases/latest/download/ComfyUI_windows_portable_nvidia.7z and unpack it with 7-Zip into `C:\ComfyUI\`.
+   - Download `RealVisXL_V5.0_fp16.safetensors` from https://huggingface.co/SG161222/RealVisXL_V5.0 into `C:\ComfyUI\ComfyUI_windows_portable\ComfyUI\models\checkpoints\`.
+
+   You never need to start ComfyUI yourself: `generate_rooms.py` starts and stops it. If you install it somewhere else, change `config.toml [comfyui] dir`.
+5. **Restore your backups** of `designs\` and `assets\rooms\` (see [Backups](#backups)). Room images are not in git; only their positions and tags (`assets\rooms\rooms.json`) are.
 
 ---
 
@@ -92,9 +97,28 @@ Images 01–03 show the painting framed in real-looking rooms. Rooms are photos 
 
 For each painting the pipeline picks the living room (01–02) and the bedroom or hallway (03) whose colours best match the painting. If there is no bedroom or hallway yet, image 03 is skipped and you get a note.
 
-### Adding a room
+### Generating rooms (the usual way)
 
-1. Make the room image. Until local generation is built (plan step 9), use Google Gemini (free): open `docs\room-prompts.md`, copy one prompt (only the text in the grey box) into a **new** Gemini chat, and download the image. Don't attach a painting.
+Rooms are made on this PC from recipes in `assets\rooms\room-prompts.toml` (a prompt, the room type and the mood tags). List them with:
+```
+.venv\Scripts\python generate_rooms.py --list
+```
+1. Generate a batch. Each room takes about 30 seconds, plus a minute to start ComfyUI:
+   ```
+   .venv\Scripts\python generate_rooms.py living-sage --count 6
+   ```
+2. Open the batch's `sheet.jpg`. The command prints where it is, e.g. `assets\rooms\candidates\living-sage-20261202-0015\sheet.jpg`. Each room shows a painting already framed where it would hang. Rooms marked REJECTED had no furniture to measure from, or no plain wall.
+3. Accept the numbers you like, using the batch name and numbers from the sheet:
+   ```
+   .venv\Scripts\python generate_rooms.py --accept living-sage-20261202-0015 2,5
+   ```
+   Each one is upscaled and placed, then added to `rooms.json` (as `living-sage-02`, `living-sage-03` and so on) with the recipe's type and tags. If a frame sits off-centre, run `mark_room.py` on that room (see below) to adjust it.
+
+For a new colour mood, copy a `[[recipe]]` block in `room-prompts.toml`, give it a new `id`, and change the prompt and tags. Keep the furniture low and its top uncluttered, because tall decor hides the furniture top that the frame size is measured from. You can delete old batches in `assets\rooms\candidates\` at any time.
+
+### Adding a room by hand
+
+1. Make the room image in any tool. For example, in Google Gemini (free), open `docs\room-prompts.md`, copy one prompt (only the text in the grey box) into a **new** Gemini chat, and download the image. Don't attach a painting.
 2. Save it into `assets\rooms\` with a name that starts with the room type, e.g. `bedroom-olive-01.jfif`. The type in the name (`living`, `bedroom`, `hallway`, `office`) sets the assumed furniture width, and so the frame size.
 3. Mark it:
    ```
@@ -120,6 +144,7 @@ To adjust a room later, run `mark_room.py` on its `.png` again: your saved posit
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |
+| `[comfyui]` | Where ComfyUI is installed, the room model and its generation settings |
 | `[listing]` | Listing rules: title and tag limits, required wording, banned words, the approved AI disclosure |
 | `[prices_gbp]` | Your prices. Not used in descriptions; kept for the future Etsy step |
 | `[brand]` | Colours and fonts |
@@ -143,7 +168,7 @@ Room photos use a separate model (`[rooms] upscale_model = "ultrasharp-4x"`), be
 These folders are **not** in git, because they are large. Back them up yourself, for example to OneDrive:
 
 - `designs\`: every design, its print files, listing images and `listing.md`, and `index.csv`
-- `assets\rooms\`: the room images (`rooms.json` is in git, but the images are not)
+- `assets\rooms\`: the room images (`rooms.json` and `room-prompts.toml` are in git, but the images are not)
 - `sources\photos\`: source photos for the painting generator (when that is built)
 
 This copies them into OneDrive, adding new and changed files and never deleting anything there:
@@ -158,9 +183,8 @@ robocopy assets\rooms "$env:OneDrive\Summit and Oil backup\rooms" /E
 
 ## Coming next
 
-Planned in [`docs/PLAN.md`](docs/PLAN.md), steps 9–13:
+Planned in [`docs/PLAN.md`](docs/PLAN.md), steps 10–13:
 
-- **9.** Generating rooms on this PC (ComfyUI, free and unlimited).
 - **10.** Listing text written automatically inside `process.py`.
 - **11.** A review page: pick painting keepers, approve listings.
 - **12.** Sending approved listings to Etsy as drafts.

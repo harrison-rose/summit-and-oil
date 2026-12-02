@@ -1,0 +1,26 @@
+# Room recipes for generate_rooms.py (local SDXL through ComfyUI).
+# Each recipe makes rooms named <id>-NN.png with this type and these mood tags.
+# The hand-written Gemini versions are in docs/room-prompts.md.
+
+[shared]
+# added after every recipe's prompt
+style = "photorealistic interior photograph, straight-on frontal view of the wall, camera at chest height facing the wall squarely, one-point perspective, completely empty plain wall above the furniture with nothing hanging on it, soft natural daylight from a side window, calm minimal styling, high detail, sharp focus"
+negative = "picture frame, framed art, painting, poster, artwork, canvas, wall art, pampas grass, tall dried grass, tall plant, floor vase, table lamp, mirror, television, tv, shelf on wall, wall clock, wall lamp, sconce, text, logo, watermark, people, person, angled view, corner view, tilted camera, fisheye, wide angle distortion, cluttered, messy, lowres, blurry, cartoon, illustration, drawing, 3d render, cgi"
+
+[[recipe]]
+id = "living-sage"
+type = "living"
+tags = ["sage-oak-warm", "alpine", "green-gold"]
+prompt = "calm Scandinavian cottage living room, warm cream plaster wall with a slight sage green undertone, long low light oak sideboard against the wall with a clear top, only a small stoneware bowl and two books lying flat on it, edge of a moss green linen sofa with a mustard cushion, light oak floor, jute rug, late afternoon sun"
+
+[[recipe]]
+id = "bedroom-olive"
+type = "bedroom"
+tags = ["sage-oak-warm", "alpine", "green-gold"]
+prompt = "serene bedroom, soft warm white wall, upholstered headboard in deep olive green against the wall, oatmeal linen bedding with a pale lavender grey throw and a mustard cushion, small oak bedside table with a ceramic lamp at the side, golden hour light"
+
+[[recipe]]
+id = "hallway-sage"
+type = "hallway"
+tags = ["sage-oak-warm", "alpine", "green-gold"]
+prompt = "bright entrance hallway, upper wall painted pale stone grey, lower half vertical wood panelling painted muted sage green, narrow oak console table against the wall with a small brass dish and eucalyptus in a glass jar, pale limestone floor, morning light"

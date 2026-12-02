@@ -57,7 +57,8 @@ summit-and-oil/
   workflows/            ComfyUI workflow JSON files (rooms, paintings)
   assets/
     fonts/              Cormorant Garamond + Inter (OFL, plus OFL.txt)
-    rooms/              room images (gitignored), originals/, rooms.json (committed)
+    rooms/              room images (gitignored), originals/, candidates/ (gitignored),
+                        rooms.json and room-prompts.toml (committed)
   sources/
     photos/own/         your photos
     photos/cc0/         public domain / CC0 photos, each with a .json sidecar (URL, author, licence)
@@ -124,9 +125,9 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
      - the disclosure that matches the design's source (see step 10).
 3. Run `check_listing.py` (all designs with a `listing.md`, or `check_listing.py 001`). It checks the title length, that there are exactly 13 tags of 20 characters or fewer, that the right disclosure for the design's source type, the delivery wording, the sizes in cm, matte paper, the frame wording and "Print only, no physical painting." are present (dashes and × may be typed as hyphens and x), and fails if it finds "£", "GBP" or "Royal Mail", or if the source type has no approved disclosure yet.
 
-**7. Local image generation (ComfyUI).** ComfyUI is installed once (portable Windows build) and runs on the RTX 3070 Ti. `pipeline/comfy.py` talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/`, and collects the images. Models: an SDXL photoreal model for rooms, and an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet for paintings. Settings live in `config.toml` so every image has the same house style.
+**7. Local image generation (ComfyUI).** ComfyUI is installed once (the portable Windows build, in `C:\ComfyUI\ComfyUI_windows_portable`, outside the project) and runs on the RTX 3070 Ti. `pipeline/comfy.py` starts it in the background when needed and stops it afterwards, talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/` and collects the images. Rooms use RealVisXL V5.0 (fp16, licence CreativeML Open RAIL++-M, which allows commercial use of the images) with the settings on its model card (DPM++ SDE Karras, 30 steps, 1152×896). Paintings will use an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet. Settings live in `config.toml [comfyui]` so every image has the same house style.
 
-`python generate_rooms.py --type living --mood sage-oak-warm --count 8` generates empty-wall rooms from the prompts in `docs/room-prompts.md`. With the placement suggestion from step 3, adding a generated room is: check the suggestion, press Enter, confirm the tags. When `rooms.py` finds no good palette match for a painting, `process.py` notes it and you can generate rooms for that mood.
+Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, room type and mood tags; shared style and negative prompt). `python generate_rooms.py living-sage --count 6` makes a batch in `assets/rooms/candidates/` (about 30 seconds a room). Each candidate gets the automatic placement from step 3 and a preview with a painting framed in it; candidates where the furniture can't be found or the wall behind the frame isn't plain are marked REJECTED. One `sheet.jpg` shows the batch; `python generate_rooms.py --accept <batch> 2,5` upscales the chosen rooms, places them and adds them to `rooms.json` with the recipe's type and tags. `mark_room.py` adjusts any of them. Prompts ask for low, uncluttered furniture because tall decor (pampas grass) hides the furniture top the placement relies on. When `rooms.py` finds no good palette match for a painting, `process.py` notes it and you can add a recipe for that mood.
 
 **8. Review page.** `python review.py` starts a small local web page in your browser with two queues:
 - **Painting candidates:** a grid per batch. Click the keepers; they move into `inbox/` with their provenance. The rest are deleted after a set number of days.
@@ -156,13 +157,13 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 6. **Done.** `process.py` end to end, the inbox move, `index.csv` and `status.py`. 001-alpine-valley processed.
 7. **Done.** The `/process-design` command, `listing.md` and `check_listing.py`. 001-alpine-valley's listing passes.
 8. **Done.** README: setup, the one command, model choice, how to add a room, status updates and backups.
-9. ComfyUI setup, `comfy.py` and `generate_rooms.py`. **You review the first rooms.**
+9. **Built; you review the first rooms.** ComfyUI and RealVisXL V5.0 installed in `C:\ComfyUI`, `comfy.py`, `workflows/room_sdxl.json`, the room recipes and `generate_rooms.py`. Furniture detection improved for generated rooms (bridges objects standing on the furniture top, ignores feathery decor and the floor line).
 10. Listing text written automatically by `claude -p` inside `process.py`.
 11. `review.py`: the review page with both queues.
 12. Etsy publishing (drafts). **You register the Etsy app.**
 13. Painting generator, provenance and disclosures. **You approve the disclosure wording and the house style.**
 
-Until step 9, rooms can be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
+Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
 ## Verification
 - Step 1: `compare.jpg` visually shows texture differences, and the upscale is 6144×4096.
@@ -171,7 +172,7 @@ Until step 9, rooms can be made by hand with Gemini (free) or any image tool, us
 - Steps 4–5: I view each JPG. A pixel-diff check makes sure the unframed image's painting area matches the resized source (no recolouring). File sizes are under 5 MB and the shortest side is at least 2000 px.
 - Step 6: drop the alpine valley into the inbox and run `python process.py`. The folder `001-alpine-valley` is complete, the inbox is empty and the CSV row is correct. A rerun with an empty inbox is a no-op.
 - Step 7: run `/process-design`, then `check_listing.py`, which should pass: 13 tags, no "£", the approved disclosure and delivery wording, and no "Royal Mail".
-- Step 9: ComfyUI generates a room from the script, and `mark_room.py` suggests a sensible placement on it.
+- Step 9: `generate_rooms.py` generates a batch through ComfyUI; the placement finds the furniture within 2% on the existing rooms and on most candidates, rejects rooms with no furniture or a busy wall, and `--accept` adds upscaled, placed rooms to `rooms.json`.
 - Step 10: `process.py` writes a `listing.md` that passes `check_listing.py` with no manual step.
 - Step 11: picking a candidate moves it into `inbox/` with its provenance; Approve marks the design approved.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.

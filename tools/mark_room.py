@@ -18,7 +18,6 @@ In the window:
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
 
@@ -31,62 +30,12 @@ from pipeline import ROOT, load_config  # noqa: E402
 from pipeline import rooms as R  # noqa: E402
 from pipeline.frames import FRAME_COLOURS  # noqa: E402
 from pipeline.printfiles import A_RATIO, a_ratio_crop  # noqa: E402
-from pipeline.upscale import UpscaleError, upscale  # noqa: E402
+from pipeline.rooms import default_painting, prepare_room  # noqa: E402
+from pipeline.upscale import UpscaleError  # noqa: E402
 
 WINDOW = "mark room"
 MAX_VIEW = (1500, 900)
 KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN = 2424832, 2490368, 2555904, 2621440
-MIN_SIZE = (2800, 2100)
-
-
-# ---------- preparing the room image ----------
-
-def prepare_room(src: Path, cfg: dict) -> Path:
-    """Make sure the room lives in assets/rooms/ and is at least listing-image size.
-
-    Small images are upscaled with Upscayl; the original is kept in assets/rooms/originals/.
-    """
-    src = src.resolve()
-    R.ROOMS_DIR.mkdir(parents=True, exist_ok=True)
-    dst = R.ROOMS_DIR / f"{src.stem}.png"
-    with Image.open(src) as im:
-        size = im.size
-    if size[0] >= MIN_SIZE[0] and size[1] >= MIN_SIZE[1]:
-        if src != dst:
-            with Image.open(src) as im:
-                im.convert("RGB").save(dst)
-            if src.parent == R.ROOMS_DIR:   # e.g. a .jpg saved into assets/rooms: keep it in originals/
-                (R.ROOMS_DIR / "originals").mkdir(exist_ok=True)
-                shutil.move(src, R.ROOMS_DIR / "originals" / src.name)
-            print(f"Saved {dst.relative_to(ROOT)}")
-        return dst
-
-    originals = R.ROOMS_DIR / "originals"
-    originals.mkdir(exist_ok=True)
-    kept = originals / src.name
-    if src != kept:
-        shutil.copy2(src, kept) if src.parent != R.ROOMS_DIR else shutil.move(src, kept)
-    model = cfg["rooms"]["upscale_model"]
-    print(f"Room is {size[0]}x{size[1]}, smaller than {MIN_SIZE[0]}x{MIN_SIZE[1]}: upscaling with "
-          f"{model} (original kept in {kept.relative_to(ROOT)}) ...")
-    tmp = R.ROOMS_DIR / f"{src.stem}.upscaling.png"
-    upscale(kept, tmp, cfg, model=model)
-    with Image.open(tmp) as up:
-        # shrink back so the room is comfortably above listing size, not 4x huge
-        factor = 1.15 / min(up.width / MIN_SIZE[0], up.height / MIN_SIZE[1])
-        factor = min(factor, 1.0)
-        up.convert("RGB").resize((round(up.width * factor), round(up.height * factor)), Image.LANCZOS).save(dst)
-    tmp.unlink()
-    print(f"Saved {dst.relative_to(ROOT)}")
-    return dst
-
-
-def default_painting() -> Path | None:
-    for folder in (ROOT / "inbox", ROOT / "designs"):
-        for p in sorted(folder.rglob("*")):
-            if p.suffix.lower() in {".png", ".jpg", ".jpeg"} and "_model-compare" not in p.parts:
-                return p
-    return None
 
 
 def preview_art(painting: Image.Image, orientation: str) -> Image.Image:

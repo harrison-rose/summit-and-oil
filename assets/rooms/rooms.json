@@ -97,6 +97,153 @@
         2430,
         1577
       ]
+    },
+    {
+      "id": "living-sage-02",
+      "file": "living-sage-02.png",
+      "type": "living",
+      "tags": [
+        "sage-oak-warm",
+        "alpine",
+        "green-gold"
+      ],
+      "palette": [
+        [
+          195,
+          189,
+          175
+        ],
+        [
+          171,
+          161,
+          141
+        ],
+        [
+          145,
+          133,
+          111
+        ],
+        [
+          101,
+          89,
+          69
+        ],
+        [
+          57,
+          45,
+          30
+        ]
+      ],
+      "landscape": {
+        "x": 1035,
+        "y": 646,
+        "w": 736,
+        "h": 520
+      },
+      "portrait": null,
+      "furniture": [
+        350,
+        2455,
+        1429
+      ]
+    },
+    {
+      "id": "living-sage-03",
+      "file": "living-sage-03.png",
+      "type": "living",
+      "tags": [
+        "sage-oak-warm",
+        "alpine",
+        "green-gold"
+      ],
+      "palette": [
+        [
+          141,
+          128,
+          107
+        ],
+        [
+          115,
+          102,
+          80
+        ],
+        [
+          167,
+          158,
+          141
+        ],
+        [
+          195,
+          189,
+          176
+        ],
+        [
+          81,
+          69,
+          51
+        ]
+      ],
+      "landscape": {
+        "x": 1494,
+        "y": 970,
+        "w": 494,
+        "h": 349
+      },
+      "portrait": null,
+      "furniture": [
+        1014,
+        2427,
+        1558
+      ]
+    },
+    {
+      "id": "living-sage-04",
+      "file": "living-sage-04.png",
+      "type": "living",
+      "tags": [
+        "sage-oak-warm",
+        "alpine",
+        "green-gold"
+      ],
+      "palette": [
+        [
+          134,
+          122,
+          100
+        ],
+        [
+          94,
+          86,
+          67
+        ],
+        [
+          175,
+          167,
+          148
+        ],
+        [
+          55,
+          49,
+          34
+        ],
+        [
+          217,
+          212,
+          201
+        ]
+      ],
+      "landscape": {
+        "x": 1428,
+        "y": 946,
+        "w": 509,
+        "h": 360
+      },
+      "portrait": null,
+      "furniture": [
+        954,
+        2411,
+        1509
+      ]
     }
   ]
 }
