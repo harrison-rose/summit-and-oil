@@ -37,6 +37,7 @@ from pipeline.listing_text import check, format_listing, parse, source_type_for
 PAGE = ROOT / "pipeline" / "review_page.html"
 DESIGNS = IX.DESIGNS_DIR
 INBOX = ROOT / "inbox"
+PHOTOS = ROOT / "photos"     # your reference photos, waiting to be painted
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 TOKEN = secrets.token_urlsafe(24)       # every action must carry it: other websites can't press buttons
 
@@ -44,21 +45,44 @@ TOKEN = secrets.token_urlsafe(24)       # every action must carry it: other webs
 # ---------- background jobs (process the inbox, rewrite text) ----------
 
 class Job:
-    """One long command at a time, run in the background; its output is shown on the page."""
+    """Long commands run one at a time in the background, in the order asked for; output is shown on the page.
+    Asking while one runs queues it (approving several listings quickly sends them all to Etsy in turn)."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.label, self.log, self.running, self.exit_code = "", "", False, None
+        self.queue: list[tuple[str, list[str]]] = []
+        self.current: list[str] | None = None
 
-    def start(self, label: str, args: list[str]) -> bool:
+    def start(self, label: str, args: list[str]) -> str:
+        """Returns "started", "queued", or "already" (the same command is running or waiting)."""
         with self.lock:
             if self.running:
-                return False
-            self.label, self.log, self.running, self.exit_code = label, "", True, None
-        threading.Thread(target=self._run, args=(args,), daemon=True).start()
-        return True
+                if self.current == args or any(a == args for _, a in self.queue):
+                    return "already"
+                self.queue.append((label, args))
+                return "queued"
+            self.label, self.log, self.running, self.exit_code, self.current = label, "", True, 0, args
+        threading.Thread(target=self._run_all, args=(args,), daemon=True).start()
+        return "started"
 
-    def _run(self, args: list[str]) -> None:
+    def _run_all(self, args: list[str]) -> None:
+        done = 0
+        while True:
+            code = self._run(args)
+            done += 1
+            with self.lock:
+                self.exit_code = max(self.exit_code or 0, code)
+                if not self.queue:
+                    if done > 1:
+                        self.label = f"{done} jobs"
+                    self.running, self.current = False, None
+                    return
+                self.label, args = self.queue.pop(0)
+                self.current = args
+                self.log += f"\n---------- {self.label} ----------\n"
+
+    def _run(self, args: list[str]) -> int:
         try:
             proc = subprocess.Popen([sys.executable, *args], cwd=ROOT, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
@@ -66,14 +90,14 @@ class Job:
                                          "PYTHONUNBUFFERED": "1"})
             for line in proc.stdout:
                 self.log += line
-            self.exit_code = proc.wait()
+            return proc.wait()
         except OSError as e:
             self.log += f"\nCould not start: {e}"
-            self.exit_code = 1
-        self.running = False
+            return 1
 
     def state(self) -> dict:
-        return {"label": self.label, "log": self.log[-6000:], "running": self.running, "exit_code": self.exit_code}
+        return {"label": self.label, "log": self.log[-6000:], "running": self.running, "exit_code": self.exit_code,
+                "queued": [label for label, _ in self.queue]}
 
 
 JOB = Job()
@@ -129,7 +153,8 @@ def state(cfg: dict, show_all: bool) -> dict:
             listings.append(listing_state(design, row, cfg))
     counts = {s: sum(r["status"] == s for r in rows) for s in IX.STATUSES}
     inbox = sorted(p.name for p in INBOX.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
-    return {"listings": listings, "batches": candidate_batches(), "counts": counts, "inbox": inbox,
+    photos = sorted(p.name for p in PHOTOS.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
+    return {"listings": listings, "batches": candidate_batches(), "counts": counts, "inbox": inbox, "photos": photos,
             "job": JOB.state(), "rules": {k: cfg["listing"][k] for k in ("title_max", "tag_count", "tag_max")}}
 
 
@@ -262,9 +287,9 @@ class Handler(BaseHTTPRequestHandler):
                     missing = etsy_ready(cfg)
                     if missing:
                         return self.send_json({"ok": True, "etsy": f"Not sent to Etsy: {missing}"})
-                    ok = JOB.start(f"Sending design {number} to Etsy", ["send_to_etsy.py", number])
-                    return self.send_json({"ok": True, "etsy": "Sending to Etsy ..." if ok else
-                                           "Not sent to Etsy yet: another job is running. Approve again when it's done."})
+                    how = JOB.start(f"Sending design {number} to Etsy", ["send_to_etsy.py", number])
+                    return self.send_json({"ok": True, "etsy": "Queued: sends to Etsy after the current job"
+                                           if how == "queued" else "Sending to Etsy ..."})
                 if action == "reject":
                     row = IX.update_row(number, DESIGNS, status="rejected")
                     reason = " ".join((data.get("reason") or "").split())
@@ -276,11 +301,38 @@ class Handler(BaseHTTPRequestHandler):
                     IX.update_row(number, DESIGNS, status="processed")
                     return self.send_json({"ok": True})
                 if action == "rewrite":
-                    ok = JOB.start(f"Rewriting the text of design {number}", ["process.py", "--text", number])
-                    return self.send_json({"ok": ok, "error": None if ok else "another job is running"})
+                    JOB.start(f"Rewriting the text of design {number}", ["process.py", "--text", number]); ok = True
+                    return self.send_json({"ok": ok, "error": None})
+            if path == "/api/revise":
+                change = str(data.get("change") or "").strip()
+                if not change or len(change) > 4000:
+                    raise ValueError("write what to change (up to 4000 characters)")
+                if data.get("number"):
+                    number = f"{int(data['number']):03d}"
+                    if IX.find_design(number, DESIGNS) is None:
+                        raise ValueError(f"no design {number}")
+                    target, what = number, f"design {number}"
+                else:
+                    batch = safe_child(DESIGNS / "_candidates", str(data.get("batch") or ""))
+                    if data.get("id"):
+                        img = safe_child(batch, str(data["id"]))
+                        if not img.exists():
+                            raise ValueError("that painting is no longer there")
+                        target, what = str(img), f"{batch.name} {img.stem}"
+                    else:
+                        target, what = str(batch), f"all of {batch.name}"
+                strength = str(data.get("strength") or "medium")
+                if strength not in ("small", "medium", "big"):
+                    raise ValueError("strength must be small, medium or big")
+                how = JOB.start(f"Changing {what} ({strength})",
+                                ["generate_paintings.py", "--revise", target, "--change=" + change, "--strength", strength])
+                return self.send_json({"ok": True, "queued": how == "queued"})
+            if path == "/api/paint-photos":
+                JOB.start("Painting your photos", ["generate_paintings.py", "--photos"])
+                return self.send_json({"ok": True, "error": None})
             if path == "/api/process":
-                ok = JOB.start("Processing the inbox", ["process.py"])
-                return self.send_json({"ok": ok, "error": None if ok else "another job is running"})
+                JOB.start("Processing the inbox", ["process.py"]); ok = True
+                return self.send_json({"ok": ok, "error": None})
             if path == "/api/candidate/keep":
                 return self.send_json({"ok": True, "inbox": keep_candidate(data["batch"], data["id"])})
             if path == "/api/batch/finish":

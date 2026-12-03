@@ -131,22 +131,28 @@ height = 832
 hires_scale = 1.5          # second pass at 1824x1248, so the 4x upscale is over 300 DPI at A2
 steps = 30
 hires_steps = 20
-hires_denoise = 0.45
+hires_denoise = 0.35
 cfg = 6.0
 sampler = "dpmpp_2m"
 scheduler = "karras"
 control_strength = 0.85    # how closely a photo's outlines are kept (0-1)
 control_end = 0.8          # ... for this share of the steps, then the style takes over
+# Changing a painting: [how much is repainted, how closely its outlines are kept, for what share of the steps].
+# small = touch-ups (light, colour); medium = change things in it; big = restyle it (brushwork, simplify).
+revise_strength = { small = [0.45, 0.6, 0.7], medium = [0.6, 0.5, 0.6], big = [0.78, 0.35, 0.5] }
+revise_count = 3            # versions per change
 photo_denoise = 0.7        # how much a photo is repainted (1 = only its outlines kept, lower = more of its colours)
 canny_low = 0.15           # edge detection thresholds (0-1): lower finds more edges
 canny_high = 0.45
-min_sharpness = 60         # Laplacian variance below this = too blurry, dropped
+min_sharpness = 15         # detail in the sharper parts of a painting; blurred ones score under 8, misty but good ones about 30
 duplicate_distance = 6     # perceptual-hash bits: closer than this to another painting = duplicate, dropped
 photo_distance = 8         # ... closer than this to the source photo = too little changed, dropped
+photo_style = "detailed"   # style for paintings from your photos (photos\ folder), modelled on 001
 house_style = "classic"    # chosen from the style sheet
 negative = "photo, photograph, photorealistic, 3d render, cgi, digital art, airbrushed, smooth plastic, text, signature, watermark, logo, frame, border, people, person, animals, buildings, cars, road, power lines, lowres, blurry, jpeg artifacts, oversaturated, neon, hdr"
 
 [paintings.styles]
+detailed = "detailed realistic oil painting on canvas, fine short impasto brushstrokes, visible paint texture, true-to-life natural colours, soft warm sunlight, crisp detail in trees, rocks and snow, classical fine art landscape painting"
 classic = "traditional oil painting on canvas, rich impasto brushstrokes, visible palette-knife texture, warm golden light, deep natural colours, painterly detail, fine art landscape painting"
 romantic = "romantic 19th-century landscape oil painting, luminous atmospheric light, soft glazed layers, majestic scale, delicate fine brushwork, gallery masterpiece"
 impressionist = "loose plein air oil painting, impressionist broken brushwork, vibrant fresh daylight colours, bold confident strokes, painted outdoors, textured canvas"

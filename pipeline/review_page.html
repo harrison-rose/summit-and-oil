@@ -65,6 +65,11 @@ textarea.title { min-height: 0; resize: none; }
 .checks ul { margin: 4px 0 0; padding-left: 18px; }
 .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
 .actions .spacer { flex: 1; }
+.changebar { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.changeinput { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+textarea.change { min-height: 0; font-size: 13px; }
+.changeinput select { align-self: flex-start; font: 13px "Inter"; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.cand .row .btn { padding: 5px 10px; }
 .notes { margin-top: 10px; font-size: 13px; background: #F3EBDD; border-left: 3px solid var(--ochre); padding: 8px 12px; }
 .status { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 10px; background: var(--line); margin-left: 8px; vertical-align: 4px; }
 .status.approved, .status.draft, .status.listed { background: #D5E8DA; color: var(--ok); }
@@ -112,6 +117,27 @@ footer.legal { text-align: center; font-size: 12px; color: var(--grey); padding:
 <script>
 const TOKEN = "{{TOKEN}}";
 let S = null, showAll = false, editing = {}, wasRunning = false;
+const changeText = {}, changeStrength = {};   // what you've typed / chosen in each "Change" box, kept across refreshes
+
+// A "Change" box: you describe the change in plain words, and new versions appear on the Paintings tab.
+function changeBox(key, placeholder) {
+  const box = el("textarea", { class: "change", rows: 3, placeholder, oninput: () => { changeText[key] = box.value; } });
+  box.value = changeText[key] || "";
+  const pick = el("select", { title: "How much to change", onchange: () => { changeStrength[key] = pick.value; } },
+    [["small", "Small change (light, colour)"], ["medium", "Medium change (things in it)"], ["big", "Big change (restyle it)"]]
+      .map(([v, label]) => el("option", { value: v }, label)));
+  pick.value = changeStrength[key] || "medium";
+  return el("div", { class: "changeinput" }, box, pick);
+}
+async function sendChange(key, body, what) {
+  const change = (changeText[key] || "").trim();
+  if (!change) { toast("Write what to change in the box first", true); return; }
+  try {
+    const r = await post("/api/revise", { ...body, change, strength: changeStrength[key] || "medium" });
+    toast(`${r.queued ? "Queued" : "Started"}: new versions of ${what} appear on the Paintings tab (about 45 seconds each)`);
+    load();
+  } catch (err) { toast(err.message, true); }
+}
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -168,11 +194,19 @@ function renderJob() {
     log.textContent = j.log || "starting ...";
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
-  if (j.running) box.append(el("div", { class: "dot" }), j.label + " ...");
-  else if (S.inbox.length) box.append(el("span", { class: "muted" }, `${S.inbox.length} in inbox`),
-                                      el("button", { class: "btn primary", onclick: processInbox }, "Process inbox"));
+  if (j.running) box.append(el("div", { class: "dot" }), j.label + " ..." + (j.queued.length ? ` (${j.queued.length} more queued)` : ""));
+  else {
+    if (S.photos.length) box.append(el("span", { class: "muted" }, `${S.photos.length} photo${S.photos.length > 1 ? "s" : ""} to paint`),
+                                    el("button", { class: "btn primary", onclick: paintPhotos }, "Paint photos"));
+    if (S.inbox.length) box.append(el("span", { class: "muted" }, `${S.inbox.length} in inbox`),
+                                   el("button", { class: "btn primary", onclick: processInbox }, "Process inbox"));
+  }
   if (wasRunning && !j.running) { editing = {}; toast(j.exit_code === 0 ? j.label + ": done" : j.label + ": see the log below", j.exit_code !== 0); }
   wasRunning = j.running;
+}
+async function paintPhotos() {
+  try { await post("/api/paint-photos"); toast(`Painting started: about 3 minutes a photo (4 versions each)`); load(); }
+  catch (e) { toast(e.message, true); }
 }
 async function processInbox() {
   try { await post("/api/process"); toast("Processing started: about 30 seconds a painting"); load(); }
@@ -182,7 +216,7 @@ async function processInbox() {
 // ---------- listings ----------
 function renderListings() {
   const box = document.getElementById("listings");
-  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;  // don't wipe typing
+  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;  // don't wipe typing
   box.replaceChildren();
   const bar = el("div", { class: "toolbar" },
     el("h2", {}, showAll ? "All listings" : "Listings to review"),
@@ -281,7 +315,10 @@ function listingCard(L) {
         el("div", { class: "hero" }, hero), thumbs,
         L.notes ? el("div", { class: "notes" }, el("b", {}, "Notes: "), L.notes) : null,
         L.etsy_url ? el("div", { class: "notes" }, el("b", {}, "On Etsy: "),
-                        el("a", { href: L.etsy_url, target: "_blank", rel: "noopener" }, L.etsy_url)) : null),
+                        el("a", { href: L.etsy_url, target: "_blank", rel: "noopener" }, L.etsy_url)) : null,
+        el("div", { class: "changebar" },
+          changeBox("design-" + L.number, "Change the painting: describe it in plain words. New versions appear on the Paintings tab; keeping one makes a new design (then reject this one)."),
+          el("button", { class: "btn", onclick: () => sendChange("design-" + L.number, { number: L.number }, "design " + L.number) }, "Change painting"))),
       el("div", {},
         el("label", {}, "Title", titleCount), title,
         el("label", {}, "Tags", tagCount), el("div", { class: "tags" }, tagInputs.map(t => t.wrap)),
@@ -294,6 +331,7 @@ function listingCard(L) {
 // ---------- painting candidates ----------
 function renderPaintings() {
   const box = document.getElementById("paintings");
+  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;  // don't wipe typing
   box.replaceChildren();
   if (!S.batches.length) {
     box.append(el("div", { class: "empty" }, el("h2", {}, "No painting candidates"),
@@ -313,14 +351,21 @@ function renderPaintings() {
         el("img", { src: c.url, loading: "lazy", alt: c.id, onclick: () => zoom(c.url) }),
         el("div", { class: "meta" }, el("b", {}, p.name || c.id), el("div", {}, desc || "no provenance.json"),
           el("div", { class: "row" }, el("span", {}, c.id),
+            el("button", { class: "btn", title: "New versions of this painting with the change in the box above",
+                           onclick: () => sendChange(b.name, { batch: b.name, id: c.id }, c.id) }, "Change this"),
             el("button", { class: "btn primary", onclick: async () => {
               try { const r = await post("/api/candidate/keep", { batch: b.name, id: c.id }); toast(`Kept: inbox\\${r.inbox}`); load(); }
-              catch (err) { toast(err.message, true); } } }, "Keep"))));
+              catch (err) { toast(err.message, true); } } }, "Keep")),
+          p.change ? el("div", { class: "small", title: p.change }, "Changed: " + p.change.slice(0, 90) + (p.change.length > 90 ? " ..." : "")) : null));
     }));
+    const change = b.candidates.length ? el("div", { class: "changebar" },
+      changeBox(b.name, "Not quite right? Describe a change in plain words, e.g. \"warmer evening light, less snow, simpler palette-knife brushwork\". Then press Change this on a painting, or Change all."),
+      el("button", { class: "btn", onclick: () => sendChange(b.name, { batch: b.name }, "every painting in this batch") }, "Change all")) : null;
     box.append(el("div", { class: "card" },
       el("div", { class: "toolbar" }, el("h2", {}, b.name),
         el("span", { class: "muted small" }, `${b.candidates.length} to look at` + (b.kept.length ? ` · ${b.kept.length} kept` : "")),
         el("span", { class: "spacer" }), finish),
+      change,
       b.candidates.length ? grid : el("p", { class: "muted" }, "All looked at. Finish the batch to tidy it away.")));
   }
 }

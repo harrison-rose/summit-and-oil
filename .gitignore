@@ -12,6 +12,8 @@ sources/photos/**/*.jpg
 sources/photos/**/*.jpeg
 sources/photos/**/*.webp
 sources/photos/**/*.jfif
+photos/*
+!photos/.gitkeep
 
 # Python
 .venv/

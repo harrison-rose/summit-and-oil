@@ -43,19 +43,31 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
 
 ## Making paintings
 
-The generator paints mountain landscapes on this PC, using ComfyUI with SDXL. It's free and you can make as many as you like. You pick the keepers.
+The generator paints mountain landscapes on this PC, using ComfyUI with SDXL. It's free, and you pick the keepers.
 
-1. Generate a batch, either from a **theme** (written scenes in `sources\themes.toml`: Alps, Lake District, Highlands, Dolomites, Eryri):
-   ```
-   .venv\Scripts\python generate_paintings.py --theme alps --count 12
-   ```
-   or from **photos**. Put your own photos in `sources\photos\own\`. Free photos go in `sources\photos\cc0\`, each with a `.json` file next to it giving the `url`, `author` and `licence`; photos without one are skipped. Then run:
-   ```
-   .venv\Scripts\python generate_paintings.py --photos --count 4
-   ```
-   To steer a photo's painting (season, light), add a `.json` next to it with a short description, for example `{"description": "a green summer alpine valley with snowy peaks"}`. Free photos put it in the same `.json` as their licence.
+### From your photos (the usual way)
 
-   Each painting takes about 40 seconds. Blurry results, near-duplicates and results too close to the source photo are dropped automatically, into the batch's `rejected\` folder.
+Your photos are the reference. Each one is repainted as a detailed oil painting in the style of 001, keeping its composition, colours, season and light.
+
+1. Drop your photos into the `photos\` folder. Use photos you took yourself. Landscape and portrait photos both work.
+2. On the review page, click **Paint photos** (top right), or run:
+   ```
+   .venv\Scripts\python generate_paintings.py --photos
+   ```
+   Each photo gets 4 painted versions, about 3 minutes per photo. Claude describes each photo once (season, light, colours) so the painting stays true to it. The description is saved in a `.json` next to the photo, and you can edit it to steer the painting. Painted photos move to `photos\done\`, so they aren't painted again.
+3. On the **Paintings** tab, keep the best version of each photo, then click **Finish batch**.
+4. Click **Process inbox**. The listings use the disclosure for paintings made from a photograph.
+
+Free photos from other photographers go in `sources\photos\cc0\` instead, each with a `.json` giving the `url`, `author` and `licence`; photos without one are skipped. Paintings that stay too close to someone else's photo are dropped.
+
+### From a theme (no photo)
+
+Written scenes in `sources\themes.toml` (Alps, Lake District, Highlands, Dolomites, Eryri), painted in the house style:
+```
+.venv\Scripts\python generate_paintings.py --theme alps --count 12
+```
+
+Both ways, blurry results and near-duplicates are dropped automatically, into the batch's `rejected\` folder.
 2. Open the review page and go to the **Paintings** tab:
    ```
    .venv\Scripts\python review.py
@@ -63,7 +75,24 @@ The generator paints mountain landscapes on this PC, using ComfyUI with SDXL. It
    Click a painting to see it large. **Keep** the good ones; they move into `inbox\` with their record of how they were made. Then **Finish batch** deletes the rest.
 3. Press **Process inbox** at the top of the page, and the kept paintings become listings (below). Each listing uses the AI disclosure for how its painting was made.
 
-Other options: `--portrait` for tall paintings, `--style romantic` to try another style for one batch, and `--list` to see the themes, styles and photos. To add a theme, copy a `[[theme]]` block in `sources\themes.toml`.
+### Changing a painting
+
+Not quite right? Describe a change in plain words in the **Change** box on the Paintings tab, for example "warmer evening light, less snow" or a full brief with bullet points. Then press **Change this** on one painting, or **Change all** for the whole batch. Listings have their own box (**Change painting**).
+
+Claude turns your words into a new prompt (scene, style and things to avoid), and new versions of the painting appear on the Paintings tab as a new batch. Each takes about 45 seconds; 3 versions of one painting, or 2 of each in a batch. Pick how much to change:
+
+- **Small:** light and colour touch-ups; the painting stays almost the same.
+- **Medium:** change things in it (replace a hut, swap trees) and keep the composition.
+- **Big:** restyle it (palette knife, simpler shapes, a new sky); the composition moves a little.
+
+You can change a changed version again: for example a big restyle, then a small "lighten the forest". Keeping a changed version of a listing makes a new design, so reject the old one.
+
+From PowerShell:
+```
+.venv\Scripts\python generate_paintings.py --revise 007 --change "warmer evening light" --strength small
+```
+
+Other options: `--count 6` for more versions, `--portrait` for tall theme paintings, `--style romantic` to try another style for one batch, and `--list` to see the themes, styles and photos. To add a theme, copy a `[[theme]]` block in `sources\themes.toml`.
 
 **The house style** is set in `config.toml [paintings] house_style`. To compare the styles again, paint the same two scenes in every style, then save your choice:
 ```
@@ -270,7 +299,7 @@ These folders are **not** in git, because they are large. Back them up yourself,
 
 - `designs\`: every design, its print files, listing images and `listing.md`, and `index.csv`
 - `assets\rooms\`: the room images (`rooms.json` and `room-prompts.toml` are in git, but the images are not)
-- `sources\photos\`: source photos for the painting generator (`themes.toml` is in git)
+- `photos\` and `sources\photos\`: your reference photos (`themes.toml` is in git)
 
 This copies them into OneDrive, adding new and changed files and never deleting anything there:
 ```
