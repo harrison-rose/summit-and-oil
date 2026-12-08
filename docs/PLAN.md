@@ -49,6 +49,7 @@ summit-and-oil/
     frames.py           code-drawn black/white/oak pine frames (12 mm moulding), shadows
     rooms.py            rooms.json loading, colour-mood matching, frame placement
     listing_images.py   the 9 images
+    video.py            the 11 s Etsy listing video (Pillow frames piped to ffmpeg)
     listing_text.py     runs `claude -p` to write listing.md
     brand.py            fonts, colours, logo (single-line mountains + ochre sun)
     index.py            designs/index.csv read/write
@@ -78,7 +79,7 @@ summit-and-oil/
     001-alpine-valley/
       source/  original.png, upscaled-4x.png, provenance.json
       print-files/  A4.jpg A3.jpg A2.jpg
-      listing-images/  01-hero.jpg ... 09-info-card.jpg
+      listing-images/  01-hero.jpg ... 09-info-card.jpg, video-etsy.mp4
       listing.md
   .claude/commands/process-design.md
   README.md
@@ -101,6 +102,21 @@ Note: room images, photos and designs are gitignored because they are large. Onl
 7. **Size guide:** a wall with a sofa silhouette about 200 cm wide, and A4, A3 and A2 frames at true relative scale, including the 12 mm moulding, labelled with size and cm.
 8. **Unframed:** the print on cream with a soft paper shadow.
 9. **Info card:** cream background, logo, and the lines "PRINT ONLY / MATTE PAPER / TRACKED UK DELIVERY / PLEXIGLASS FRAMES, READY TO HANG" in uppercase Cormorant with wide letter-spacing, plus small Inter sub-labels and ochre dividers.
+
+**The listing video** (`pipeline/video.py`, `[video]`): `listing-images/video-etsy.mp4`.
+- **Format:** 1080×1080 H.264 (High, yuv420p, tagged BT.709), 30 fps, exactly 11 s (330 frames), no audio, CRF 20. That's about 4 MB, under Etsy's 20 MB; the size and the frame count are checked.
+- **How it's made:** no AI. Pillow renders each frame, and the raw RGB goes to ffmpeg from `imageio-ffmpeg`.
+- **No stretching:** each frame is a square window into a still that is rendered once (plus half and quarter copies, for speed), scaled equally on both axes. Crossfades blend whole frames.
+- **Motion:** each zoom scales about the one point its start and end views share, so it moves like a straight dolly, with a cosine ease.
+- **The sequence:**
+  1. **0–3 s:** hold 0.5 s on the busiest brushwork at 1:1 (found as for image 04), then push out to the whole painting on cream with a soft paper shadow.
+  2. **3–7 s:** the hero room from image 01 (same room, placement and frame colour) fades in over 0.8 s. At that moment the painting is the same size and position as at the end of part 1, so the room appears around it. The camera then pulls back to a square view with the frame at about half the width and the furniture showing.
+     - The room is enlarged so the painting is drawn at least as sharp as it appears; the painting itself is never enlarged.
+     - With no living room, a plain cream wall is used.
+  3. **7–10 s:** crossfades (0.5 s each) from the hero's frame colour to the other two.
+  4. **10–11 s:** the room dips to cream, then the logo fades in.
+- **When it's made:** `process.py` makes it after the listing images. `--redo` and `--refinish` remake it, because they rebuild that folder. `--no-video` skips it, and `--media NNN,NNN` remakes it alone.
+- A failed video is a note on the design, not a failed design.
 
 **4. Rooms.** Rooms are straight-on photos of an empty wall above furniture (see `docs/room-prompts.md`). `python tools/mark_room.py assets/rooms/x.png` opens an OpenCV window:
 - If the image is smaller than the listing image (2800×2100), it is upscaled with Upscayl first, using `[rooms] upscale_model` (ultrasharp-4x: the painting model, high-fidelity, invents a crazed texture on plain walls). The original is kept in `assets/rooms/originals/`.
@@ -229,7 +245,10 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - Intro, then SIZES, PRINT, FRAMES, DELIVERY, WHAT YOU RECEIVE and PLEASE NOTE.
    - Gift tags, the place-name rule and A4 unframed at £18.
    - `check_listing.py` and the review page enforce it.
-   - 002 was rewritten and passes on the first try. 002–011 are still on Etsy at £17.
+   - 002 was rewritten and passes on the first try. 002–011 were then deleted from Etsy, and are marked rejected with that note; `check_listing.py` skips rejected designs.
+16. **Done.** The listing video (`pipeline/video.py`, `[video]`, `--no-video`, `--media`).
+   - Made for 001 and 012, and checked frame by frame on contact sheets.
+   - A ghosted logo over the painting was replaced by a dip to cream.
 
 Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
@@ -245,6 +264,9 @@ Rooms can still be made by hand with Gemini (free) or any image tool, using `doc
 - Step 11: on a scratch copy, Keep moves a painting and its provenance into the inbox, Finish batch deletes the rest, Approve is refused while the check fails and sets `approved` once it passes, Reject records the reason, and requests without the token or with paths outside the folders are refused.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
 - Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.
+- Step 16: for 001, the file reads back as h264 High, 1080×1080, 30 fps, 11.00 s, 330 frames, no audio, 3.8 MB.
+  - A decoded frame matches the rendered one: about 3 levels mean difference from compression, and a uniform 2-level darkening with no hue shift.
+  - `--redo` keeps the video, and `--redo --no-video` leaves it out.
 - Step 15: 001 passes. In tests, a description with swapped headings, a missing intro, or "Swiss Alps" without a location fails. "Swiss Alps" passes when the location is recorded, and "Dolomites" still fails with an Alps location. `process.py --text 002` passes on the first try.
 - Step 14: painting `photos/done/mountain-valley.png` (the photo behind 011) checks the following.
   - 4 candidates at 1536×1024 keep the photo's composition, and you compare them with 011.

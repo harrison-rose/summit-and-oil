@@ -216,6 +216,18 @@ This redoes the finish, the print files and the listing images. For a design alr
 
 The 9 listing images: 01 close hero (the thumbnail), 02 room view, 03 second room, 04 texture close-up, 05 frame corner, 06 frame options, 07 size guide, 08 unframed, 09 info card.
 
+**The listing video** (`listing-images\video-etsy.mp4`) is 11 seconds long, 1080×1080 and silent, and about 4 MB. Etsy allows 20 MB. It's made from the painting, room and frames you already have, with no AI:
+1. **0–3 s:** a slow push out from a 1:1 close-up of the brushwork to the whole painting.
+2. **3–7 s:** the room fades in around the painting, and the camera pulls back into the room from image 01.
+3. **7–10 s:** crossfades between the black, white and oak frames.
+4. **10–11 s:** the Summit & Oil logo on cream.
+
+The painting is only ever scaled, never stretched or recoloured. A video takes about 13 seconds. Upload it in Shop Manager as the listing's video; `send_to_etsy.py` sends photos only. To skip it, add `--no-video`. To remake it for existing designs, for example after changing rooms or the finish:
+```
+.venv\Scripts\python process.py --media 001,012
+```
+The timings are in `config.toml [video]`. ffmpeg comes with the `imageio-ffmpeg` package, so there's nothing to install separately.
+
 ### Low resolution warnings
 
 If a painting is too small for a size, `process.py` warns, for example `A2: only 97 effective DPI`. Below 200 DPI the print may look soft. Use a larger source or don't offer that size. The warning is saved in the design's notes in `index.csv`.
@@ -227,7 +239,8 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 | `.venv\Scripts\python status.py` | List every design and its status |
 | `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `rejected`, `draft`, `listed`, `printshrimp` |
 | `.venv\Scripts\python status.py 001 --note "reshoot rooms"` | Replace a design's notes |
-| `.venv\Scripts\python process.py --redo 001` | Rebuild design 001's listing images, e.g. after adding rooms |
+| `.venv\Scripts\python process.py --redo 001` | Rebuild design 001's listing images and video, e.g. after adding rooms |
+| `.venv\Scripts\python process.py --media 001,012` | Remake the listing video of existing designs |
 | `.venv\Scripts\python process.py --redo 001 --rooms living-sage-01,hallway-sage-01` | ... choosing the rooms for 01–02 and 03 yourself |
 | `.venv\Scripts\python process.py --redo 001 --closeup 1200,800` | ... choosing where the texture close-up (04) is taken from |
 | `.venv\Scripts\python process.py --text 001` | Rewrite design 001's `listing.md` with Claude (the old one is kept as `listing.prev.md`) |
@@ -342,6 +355,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 | `[upscayl]` | Upscayl's location and the painting upscale model (`high-fidelity-4x`) |
 | `[print]` | Print sizes, 300 DPI, JPG quality, the 200 DPI warning level |
 | `[finish]` | The finish step after upscaling: levels clipping, clarity, sharpening, saturation |
+| `[video]` | The listing video: size, frame rate, quality, the length of each part |
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |

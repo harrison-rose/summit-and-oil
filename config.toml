@@ -240,3 +240,23 @@ sharpen_radius = 1.2      # px: crisp edges
 sharpen_amount = 0        # % (0 = off, for the same reason; 60 was tried)
 sharpen_threshold = 3     # skip differences smaller than this (flat areas, paper texture), so no halos or noise
 saturation = 1.05         # up to 5% more colour for matte paper (never past a channel's limit)
+
+# The Etsy listing video (process.py, after the listing images): listing-images/video-etsy.mp4.
+# No AI: the painting, rooms and frames you already have, animated. --no-video skips it.
+[video]
+enabled = true
+size = 1080               # square, px
+fps = 30
+crf = 20                  # H.264 quality: lower = better and bigger (18-23 is sensible); Etsy's limit is max_mb
+max_mb = 20
+push_s = 3.0              # 1. push out from the brushwork close-up to the whole painting ...
+push_hold_s = 0.5         #    ... after holding on the brushwork this long
+room_s = 4.0              # 2. pull back into the hero room ...
+room_fade_s = 0.8         #    ... while the room fades in around the painting
+frames_s = 3.0            # 3. crossfades between the frame colours ...
+frame_fade_s = 0.5        #    ... each this long
+logo_s = 1.0              # 4. the logo on cream ...
+logo_fade_s = 0.5         #    ... the room dips to cream, then the logo fades in, over this long
+painting_margin = 0.09    # cream around the whole painting in 1, as a share of its long side
+room_frame_frac = 0.5     # in the room view, the frame is about this share of the width
+logo_frac = 0.42          # logo width as a share of the video

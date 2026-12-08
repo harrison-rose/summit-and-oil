@@ -10,12 +10,15 @@
     python process.py --redo 001 --rooms living-sage-01,hallway-sage-01
                                                 ... with the rooms chosen by hand
     python process.py --closeup 1200,800        choose the texture close-up area (upscale pixels)
+    python process.py --no-video                ... without the Etsy listing video
+    python process.py --media 001,012           (re)make the listing video of existing designs
     python process.py --compare-models          upscale with each candidate model, build compare.jpg
     python process.py --set-model NAME          save the chosen model in config.toml
 
 For each painting: designs/NNN-name/ with source/ (original, 4x upscale, finished 4x, provenance),
 finish-compare.jpg (before/after the finish step),
-print-files/ (A4, A3, A2), listing-images/ (01-09), listing.md (title, tags, description,
+print-files/ (A4, A3, A2), listing-images/ (01-09, and video-etsy.mp4: 11 s, 1080x1080),
+listing.md (title, tags, description,
 written by Claude and checked) and a row in designs/index.csv.
 A painting that fails stays in inbox/ and the error is reported.
 """
@@ -38,6 +41,7 @@ from pipeline.listing_images import make_code_images, make_room_images
 from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
+from pipeline.video import VideoError, make_video
 
 INBOX = ROOT / "inbox"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".jfif"}
@@ -66,7 +70,35 @@ def build_listing_images(design: Path, cfg: dict, rooms: list[str] | None,
         up = im.convert("RGB")
     _paths, notes = make_room_images(up, out, cfg, rooms)
     make_code_images(up, out, cfg, closeup)
+    if cfg["video"]["enabled"]:
+        notes += build_video(design, cfg, rooms)
     return notes
+
+
+def build_video(design: Path, cfg: dict, rooms: list[str] | None = None) -> list[str]:
+    """Make listing-images/video-etsy.mp4. A failure is a note, not a failed design."""
+    print("  listing video ...")
+    try:
+        path = make_video(design, cfg, rooms)
+    except VideoError as e:
+        print(f"  WARNING: no video: {e}")
+        return [f"no video: {e}"]
+    print(f"  video: {path.stat().st_size / 1e6:.1f} MB")
+    return []
+
+
+def media(numbers: list[str], designs_dir: Path, cfg: dict, rooms: list[str] | None) -> int:
+    """(Re)make the video for existing designs, without touching anything else."""
+    failed = 0
+    for number in numbers:
+        design = IX.find_design(number, designs_dir)
+        if design is None:
+            print(f"No design {int(number):03d} in {designs_dir}")
+            failed += 1
+            continue
+        print(f"{design.name}:")
+        failed += bool(build_video(design, cfg, rooms))
+    return 1 if failed else 0
 
 
 def run_finish(design: Path, cfg: dict) -> str:
@@ -230,8 +262,12 @@ def main() -> int:
     ap.add_argument("--no-finish", action="store_true", help="skip the finish step (levels and colour)")
     ap.add_argument("--refinish", metavar="NNN", help="re-apply the finish to an existing design")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
+    ap.add_argument("--no-video", action="store_true", help="don't make the Etsy listing video")
+    ap.add_argument("--media", metavar="NNN,NNN", help="(re)make the listing video of existing designs")
     args = ap.parse_args()
     cfg = load_config()
+    if args.no_video:
+        cfg["video"]["enabled"] = False
     rooms = args.rooms.split(",") if args.rooms else None
     closeup = tuple(int(v) for v in args.closeup.split(",")) if args.closeup else None
 
@@ -255,6 +291,8 @@ def main() -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
+    if args.media:
+        return media([n.strip() for n in args.media.split(",") if n.strip()], IX.DESIGNS_DIR, cfg, rooms)
     if args.text:
         return text_only(args.text, IX.DESIGNS_DIR, cfg)
     if args.redo:
