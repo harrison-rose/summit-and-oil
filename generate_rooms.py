@@ -128,6 +128,12 @@ def accept(batch_name: str, numbers: list[int], cfg: dict) -> int:
     batch = CANDIDATES / batch_name
     if not (batch / "batch.json").exists():
         print(f"No batch {batch_name} in {CANDIDATES.relative_to(ROOT)}")
+        recipe = re.sub(r"-\d{8}-\d{4}$", "", batch_name)
+        similar = sorted(p.name for p in CANDIDATES.glob(f"{recipe}-*") if (p / "batch.json").exists())
+        if similar:
+            print("The batches for this recipe are (the last 4 digits are the time they were made):")
+            for name in similar:
+                print(f"  {name}")
         return 1
     info = json.loads((batch / "batch.json").read_text(encoding="utf-8"))
     _shared, recipes = load_recipes()

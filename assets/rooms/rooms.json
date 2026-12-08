@@ -514,6 +514,213 @@
         2858,
         1509
       ]
+    },
+    {
+      "id": "warm-living-01",
+      "file": "warm-living-01.png",
+      "type": "living",
+      "tags": [
+        "warm-terracotta",
+        "golden-hour",
+        "autumn"
+      ],
+      "palette": [
+        [
+          168,
+          121,
+          91
+        ],
+        [
+          123,
+          82,
+          56
+        ],
+        [
+          68,
+          37,
+          19
+        ],
+        [
+          203,
+          163,
+          131
+        ],
+        [
+          232,
+          211,
+          191
+        ]
+      ],
+      "landscape": {
+        "x": 1220,
+        "y": 745,
+        "w": 636,
+        "h": 450
+      },
+      "portrait": {
+        "x": 1313,
+        "y": 559,
+        "w": 449,
+        "h": 635
+      },
+      "furniture": [
+        628,
+        2447,
+        1421
+      ]
+    },
+    {
+      "id": "warm-living-02",
+      "file": "warm-living-02.png",
+      "type": "living",
+      "tags": [
+        "warm-terracotta",
+        "golden-hour",
+        "autumn"
+      ],
+      "palette": [
+        [
+          118,
+          67,
+          40
+        ],
+        [
+          162,
+          103,
+          70
+        ],
+        [
+          190,
+          140,
+          108
+        ],
+        [
+          55,
+          27,
+          14
+        ],
+        [
+          213,
+          191,
+          176
+        ]
+      ],
+      "landscape": {
+        "x": 1311,
+        "y": 965,
+        "w": 598,
+        "h": 423
+      },
+      "portrait": null,
+      "furniture": null
+    },
+    {
+      "id": "warm-living-03",
+      "file": "warm-living-03.png",
+      "type": "living",
+      "tags": [
+        "warm-terracotta",
+        "golden-hour",
+        "autumn"
+      ],
+      "palette": [
+        [
+          160,
+          108,
+          78
+        ],
+        [
+          118,
+          69,
+          39
+        ],
+        [
+          204,
+          149,
+          114
+        ],
+        [
+          229,
+          196,
+          170
+        ],
+        [
+          65,
+          29,
+          10
+        ]
+      ],
+      "landscape": {
+        "x": 1304,
+        "y": 883,
+        "w": 536,
+        "h": 379
+      },
+      "portrait": {
+        "x": 1451,
+        "y": 726,
+        "w": 379,
+        "h": 536
+      },
+      "furniture": [
+        873,
+        2407,
+        1453
+      ]
+    },
+    {
+      "id": "warm-living-04",
+      "file": "warm-living-04.png",
+      "type": "living",
+      "tags": [
+        "warm-terracotta",
+        "golden-hour",
+        "autumn"
+      ],
+      "palette": [
+        [
+          215,
+          195,
+          175
+        ],
+        [
+          191,
+          159,
+          133
+        ],
+        [
+          153,
+          118,
+          93
+        ],
+        [
+          57,
+          28,
+          12
+        ],
+        [
+          119,
+          75,
+          50
+        ]
+      ],
+      "landscape": {
+        "x": 1247,
+        "y": 810,
+        "w": 699,
+        "h": 494
+      },
+      "portrait": {
+        "x": 1349,
+        "y": 606,
+        "w": 494,
+        "h": 699
+      },
+      "furniture": [
+        596,
+        2596,
+        1554
+      ]
     }
   ]
 }
