@@ -67,7 +67,7 @@ The prompt is `prompt` in `config.toml [openai_paint]`, and you can edit it.
    ```
    .venv\Scripts\python generate_paintings.py --photos
    ```
-   - Each photo gets 4 versions (`n`), made in one call, in about 1–2 minutes. Each photo has its own batch, named after it.
+   - Each photo gets 2 versions (`n`), made in one call, in about 1–2 minutes. Each photo has its own batch, named after it.
    - `--limit 3` paints only the first 3 photos, and `--count 2` makes 2 versions instead of 4.
    - Painted photos move to `photos\done\`, so they aren't painted again.
    - Claude checks each version's edges for writing, and versions with writing go to the batch's `rejected\` folder.
@@ -78,8 +78,12 @@ The prompt is `prompt` in `config.toml [openai_paint]`, and you can edit it.
 **Cost and budget.**
 - Every call is priced from the tokens OpenAI reports, at the rates in `config.toml [openai_paint]`, converted to pounds with VAT added (`usd_to_gbp`, `vat_multiplier`).
 - Each call is logged in `designs\_costs\openai.csv`, with the month's running total.
-- Before each photo, the cost is estimated from your average cost per image so far, and the run stops if it would take the month over `monthly_budget_gbp` (£15).
-- `quality` (medium) and `n` (4) are the main things that change the cost.
+- Before each photo, the cost is estimated from your past calls, and the run stops if it would take the month over `monthly_budget_gbp`.
+  - The estimate is the average input cost per call plus n × the average output cost per image, because the photo and reference are paid once per call.
+  - The budget is £9.48, which is your $10 OpenAI monthly limit with VAT added, so the pipeline stops before OpenAI refuses calls.
+- `quality` (medium) and `n` (2) are the main things that change the cost.
+  - Measured in December 2026: about £0.16 a photo at n=2 (£0.08 an image), £0.13 at n=1 and £0.22 at n=4.
+  - 60 photos a month at n=2 is about £9.59 ($10.11), just over the $10 limit.
 
 **Provenance.** Each version's `.json` records:
 - the original photo file and whether it's yours or licensed;
@@ -156,6 +160,15 @@ Other options: `--count 6` for more versions, `--portrait` for tall theme painti
    This builds everything, including `listing.md`. Claude looks at the painting and its room images, writes the text, and fixes anything that breaks the shop's rules. This runs `claude -p` on your Claude subscription, so Claude Code must be installed and logged in. Claude also says if a room's colours clash with the painting. Clashes and any listing problems are shown, and saved in the design's notes.
 
    To also get a second look at the rooms and text inside Claude Code, type `/process-design` instead.
+
+   **The listing text.**
+   - The title is keyword-led, up to 140 characters.
+   - There are 13 tags, including gift searches where they fit (nature lover gift, hiking gift, housewarming gift, mountain lover gift).
+   - The description starts with Claude's intro paragraph: what the painting shows, how it's painted, and which rooms it suits.
+   - After the intro comes your fixed wording, word for word, from `config.toml [listing] template`: **SIZES**, **PRINT**, **FRAMES**, **DELIVERY**, **WHAT YOU RECEIVE** and **PLEASE NOTE**.
+   - PLEASE NOTE holds the design's AI disclosure and "Colours may vary slightly between screens." To change the wording for every future listing, edit the template.
+   - No real place names (Alps, Swiss, Lake District and others, listed in `place_names`) appear in the title, tags or description. The exception is a design whose `source\provenance.json` records a `location`, which happens when you added one to the photo's `.json`.
+   - `check_listing.py` and the review page refuse a listing that breaks any of this.
 3. Review it on the review page:
    ```
    .venv\Scripts\python review.py
@@ -219,7 +232,8 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 | `.venv\Scripts\python process.py --redo 001 --closeup 1200,800` | ... choosing where the texture close-up (04) is taken from |
 | `.venv\Scripts\python process.py --text 001` | Rewrite design 001's `listing.md` with Claude (the old one is kept as `listing.prev.md`) |
 | `.venv\Scripts\python process.py --no-text` | Process the inbox without writing listing text |
-| `.venv\Scripts\python check_listing.py 001` | Check one listing |
+| `.venv\Scripts\python check_listing.py` | Check every listing except rejected ones |
+| `.venv\Scripts\python check_listing.py 001` | Check one listing (even a rejected one) |
 
 ---
 
@@ -333,7 +347,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |
 | `[openai_paint]` | Painting your photos with OpenAI: model, quality, versions per photo, the prompt, prices, VAT, the monthly budget |
 | `[comfyui]` | Where ComfyUI is installed, the room model and its generation settings |
-| `[listing]` | Listing rules: title and tag limits, required wording, banned words, the approved AI disclosure |
+| `[listing]` | Listing rules: title and tag limits, the description template and its headings, required wording, banned words, place names, gift tags, the approved AI disclosure |
 | `[listing_text]` | Writing listing text with Claude: on or off, the model (`sonnet`), how many tries to pass the check |
 | `[etsy]` | Sending to Etsy: on Approve or not, draft or publish, option names, stock per option; `[etsy.shop]` is filled in by `etsy_setup.py` |
 | `[prices_gbp]` | Your prices, used for the Etsy size and frame options. Never written in descriptions |

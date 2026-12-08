@@ -120,15 +120,31 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
 1. Claude looks at the painting and images 01–03 and 08, and says in a short note whether each room's colours suit the painting. A clash is printed and saved in the design's notes in `index.csv`.
 2. Write `listing.md` in a fixed format that later steps read: a `## Title` line, a `## Tags` list (one `- tag` per line) and a `## Description`. The rules (lengths, required wording, banned words, disclosures per source type) live in `config.toml` `[listing]`, so the checker and the writer share them.
    - Title (140 characters or fewer, keyword-led, e.g. "Alpine Valley Oil Painting Print, Mountain Wall Art...").
-   - Exactly 13 tags, each 20 characters or fewer.
-   - A description covering:
-     - sizes with cm: A4 (21 × 29.7 cm), A3 (29.7 × 42 cm), A2 (42 × 59.4 cm), unframed or framed (no prices)
-     - matte paper
-     - frame options: pine frames in black, white or oak with shatter-resistant plexiglass, ready to hang
-     - delivery: "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days)", UK only
-     - "Print only, no physical painting."
-     - the disclosure that matches the design's source (see step 10).
-3. The result is checked with the same rules as `check_listing.py`. If it fails, Claude is shown the problems and fixes them (without looking at the images again), up to 3 tries; a listing that still fails is saved anyway and the problems go in the design's notes. If Claude can't run (not installed, logged out, offline), the design is still built and the notes say to run `process.py --text NNN` later. `check_listing.py` (all designs with a `listing.md`, or `check_listing.py 001`) checks the title length, that there are exactly 13 tags of 20 characters or fewer, that the right disclosure for the design's source type, the delivery wording, the sizes in cm, matte paper, the frame wording and "Print only, no physical painting." are present (dashes and × may be typed as hyphens and x), and fails if it finds "£", "GBP" or "Royal Mail", or if the source type has no approved disclosure yet.
+   - Exactly 13 tags, each 20 characters or fewer, including gift-intent tags where they fit (`gift_tags`: nature lover gift, hiking gift, housewarming gift, mountain lover gift).
+   - A description: Claude writes only the intro paragraph, 2–4 sentences on what the painting shows, how it's painted and the rooms it suits. The rest is `[listing] template`, word for word (`apply_template` rebuilds it after Claude answers), under these headings in this order:
+     - **SIZES:** A4 (21 × 29.7 cm), A3 (29.7 × 42 cm), A2 (42 × 59.4 cm), each unframed or framed (no prices).
+     - **PRINT:** matte paper.
+     - **FRAMES:** pine frames in black, white or oak, with shatter-resistant plexiglass, ready to hang.
+     - **DELIVERY:** "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days). Delivery is UK only."
+     - **WHAT YOU RECEIVE:** "A physical print on matte paper, either unframed or in the frame you chose. Print only, no physical painting."
+     - **PLEASE NOTE:** the disclosure that matches the design's source (see step 10), and "Colours may vary slightly between screens."
+   - No real place names (`[listing] place_names`: Alps, Swiss, Lake District, Dolomites and others) in the title, tags or description. The exception is a design whose `source/provenance.json` records a `location`; only the names in that location are then allowed. "Alpine" is a describing word and is fine.
+3. **Checking.**
+   - The result is checked with the same rules as `check_listing.py`.
+   - If it fails, Claude is shown the problems and fixes them, without looking at the images again, up to 3 tries.
+   - A listing that still fails is saved anyway, and the problems go in the design's notes.
+   - If Claude can't run (not installed, logged out, offline), the design is still built and the notes say to run `process.py --text NNN` later.
+
+   `check_listing.py` runs on all designs with a `listing.md`, or on one with `check_listing.py 001`. It checks:
+   - the title length, and exactly 13 tags of 20 characters or fewer;
+   - the right disclosure for the design's source type, under PLEASE NOTE;
+   - an intro paragraph, then the six headings, each alone on its line, in order;
+   - the required wording: delivery, sizes in cm, matte paper, frames, the WHAT YOU RECEIVE line and the colours line. Dashes and × may be typed as hyphens and x.
+
+   It fails on:
+   - "£", "GBP" or "Royal Mail";
+   - a real place name without a recorded location;
+   - a source type with no approved disclosure yet.
 
 **7. Local image generation (ComfyUI).** ComfyUI is installed once (the portable Windows build, in `C:\ComfyUI\ComfyUI_windows_portable`, outside the project) and runs on the RTX 3070 Ti. `pipeline/comfy.py` starts it in the background when needed and stops it afterwards, talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/` and collects the images. Rooms use RealVisXL V5.0 (fp16, licence CreativeML Open RAIL++-M, which allows commercial use of the images) with the settings on its model card (DPM++ SDE Karras, 30 steps, 1152×896). Paintings will use an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet. Settings live in `config.toml [comfyui]` so every image has the same house style.
 
@@ -149,13 +165,15 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
     - impasto foreground, softer hazy distance, calm painted sky, warm late-afternoon light, crisp edges, deep darks and bright highlights;
     - remove pylons, roads, cars, people and signs;
     - no text, signature, frame or border, and no yellow cast.
-  - **Size and settings:** 1536×1024, or 1024×1536 for a portrait photo. Medium quality, and 4 versions in one call, so the input images are paid once.
+  - **Size and settings:** 1536×1024, or 1024×1536 for a portrait photo. Medium quality, and 2 versions in one call, so the input images are paid once. The first test (4 versions) was good enough to cut this to 2.
   - **Batches:** one candidate batch per photo, named after it. `--limit N` paints only the first N photos, and `--count` sets the number of versions.
   - **Text check:** Claude checks each version, and versions with writing are rejected (the repair needs ComfyUI). Blurry ones are rejected too. A version close to an existing design is kept with a `similar_to` note.
   - **Cost:**
     - Each call's `usage` tokens are priced at the per-1M rates in config ($5 text in, $8 image in, $30 image out), × `usd_to_gbp` × `vat_multiplier` (1.2).
     - The result is logged in `designs/_costs/openai.csv` with the month-to-date total.
-    - Before a call, n × the average actual cost per image in the log (or `est_gbp_per_image` before any data exists) is checked against `monthly_budget_gbp` (£15), and the run stops if it would go over.
+    - Before a call, the cost is estimated from the log: the average input cost per call + n × the average output cost per image (n × `est_gbp_per_image` before any data exists).
+    - The run stops if that would take the month over `monthly_budget_gbp`. It is £9.48: your $10 OpenAI monthly limit × 0.79 × 1.2 VAT.
+    - Measured: £0.16 a photo at n=2, so 60 photos is about $10.11, just over the limit.
   - **Provenance:** the photo file, ownership (own / licensed plus licence), the model, quality, size, prompt, cost, date and the optional `location` from the photo's `.json`.
   - **`--local`** paints with ComfyUI instead:
     - the `detailed` photo style, with a Canny-edge ControlNet keeping the composition;
@@ -203,7 +221,15 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 11. **Done.** `review.py` and `pipeline/review_page.html`: both queues, live checking, Approve / Reject / Rewrite, Process inbox, the `rejected` status. Tested with a sample painting batch until the generator exists.
 12. **Done.** `pipeline/etsy.py`, `etsy_setup.py`, `send_to_etsy.py`, Approve sending from the review page, Etsy's API-terms notice. Tested against a stand-in Etsy server, then for real: shop connected and 001-alpine-valley sent as a draft.
 13. **Done.** `generate_paintings.py` (themes, photos, style sheet, quality filters, provenance), `sources/themes.toml`, SDXL 1.0 base + xinsir Canny ControlNet, approved disclosures. You chose the classic house style. Tested: style sheet, a theme batch and a photo batch; your first real Alps batch gave 002–008, all with 9 images, 3 print files and a passing listing with the written-description disclosure.
-14. **Built, awaiting the first real call.** Photos painted with OpenAI (`pipeline/openai_paint.py`, `[openai_paint]`), the cost log and budget, provenance, `--local`, `--limit`. Tested offline with a stand-in API: orientation, cost maths, budget stop and provenance.
+14. **Done.** Photos painted with OpenAI (`pipeline/openai_paint.py`, `[openai_paint]`), the cost log and budget, provenance, `--local`, `--limit`.
+   - Tested offline with a stand-in API: orientation, cost maths, budget stop and provenance.
+   - Then for real on the 011 photo. The results were good, and one became 012.
+   - Cost: £0.224 a call of 4, mostly the input images. n is now 2 and the budget matches your $10 OpenAI limit.
+15. **Done.** The listing template, from your example listing.
+   - Intro, then SIZES, PRINT, FRAMES, DELIVERY, WHAT YOU RECEIVE and PLEASE NOTE.
+   - Gift tags, the place-name rule and A4 unframed at £18.
+   - `check_listing.py` and the review page enforce it.
+   - 002 was rewritten and passes on the first try. 002–011 are still on Etsy at £17.
 
 Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
@@ -219,6 +245,7 @@ Rooms can still be made by hand with Gemini (free) or any image tool, using `doc
 - Step 11: on a scratch copy, Keep moves a painting and its provenance into the inbox, Finish batch deletes the rest, Approve is refused while the check fails and sets `approved` once it passes, Reject records the reason, and requests without the token or with paths outside the folders are refused.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
 - Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.
+- Step 15: 001 passes. In tests, a description with swapped headings, a missing intro, or "Swiss Alps" without a location fails. "Swiss Alps" passes when the location is recorded, and "Dolomites" still fails with an Alps location. `process.py --text 002` passes on the first try.
 - Step 14: painting `photos/done/mountain-valley.png` (the photo behind 011) checks the following.
   - 4 candidates at 1536×1024 keep the photo's composition, and you compare them with 011.
   - A row appears in `openai.csv`.

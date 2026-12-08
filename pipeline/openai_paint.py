@@ -7,8 +7,8 @@ The API key is read from the OPENAI_API_KEY environment variable only; it is nev
 
 Every call is priced from its token usage and logged in designs/_costs/openai.csv (pounds, VAT
 included), with the running total for the month. Before each call the cost is estimated from the
-average actual cost per image in that log (or est_gbp_per_image before there is any), and the call
-is refused if it would take the month over monthly_budget_gbp.
+cost of your past calls in that log (input per call + output per image; est_gbp_per_image before
+there are any), and the call is refused if it would take the month over monthly_budget_gbp.
 """
 from __future__ import annotations
 
@@ -127,29 +127,37 @@ def month_total(rows: list[dict], month: str | None = None) -> float:
     return sum(float(r["cost_gbp"]) for r in rows if r["date"].startswith(month))
 
 
-def per_image_estimate(rows: list[dict], oc: dict) -> tuple[float, str]:
-    """(pounds per image, where the figure came from): the average of real calls with this model and
-    quality, else of all real calls, else the config fallback."""
+def call_estimate(n: int, rows: list[dict], oc: dict) -> tuple[float, str]:
+    """(pounds for one call making n images, where the figure came from).
+
+    From your real calls: the input (photo + reference + prompt) costs the same however many versions
+    are made, so the estimate is the average input cost per call + n x the average output cost per
+    image, priced at today's rates. Calls with this model and quality are used if there are any, else
+    all calls, else n x est_gbp_per_image from config."""
     for subset, label in (([r for r in rows if r["model"] == oc["model"] and r["quality"] == oc["quality"]],
-                           f"average of your {oc['model']} {oc['quality']} calls"),
-                          (rows, "average of all your calls")):
+                           f"your {oc['model']} {oc['quality']} calls"),
+                          (rows, "all your calls")):
         images = sum(int(r["n"]) for r in subset)
-        if images:
-            return sum(float(r["cost_gbp"]) for r in subset) / images, label
-    return float(oc["est_gbp_per_image"]), "est_gbp_per_image in config.toml (no calls logged yet)"
+        if subset and images:
+            inp = sum(cost_gbp({"text_in": int(r["text_in_tokens"]), "image_in": int(r["image_in_tokens"]),
+                                "output": 0}, oc) for r in subset) / len(subset)
+            out = sum(cost_gbp({"text_in": 0, "image_in": 0, "output": int(r["output_tokens"])}, oc)
+                      for r in subset) / images
+            return inp + n * out, f"average of {label}"
+    return n * float(oc["est_gbp_per_image"]), "est_gbp_per_image in config.toml (no calls logged yet)"
 
 
 def check_budget(n: int, oc: dict) -> tuple[float, float]:
-    """Raise BudgetError if n more images would take this month over budget. Returns (spent, estimate)."""
+    """Raise BudgetError if a call making n images would take this month over budget.
+    Returns (spent this month, estimate)."""
     rows = read_costs()
     spent = month_total(rows)
-    each, source = per_image_estimate(rows, oc)
-    estimate = n * each
+    estimate, source = call_estimate(n, rows, oc)
     budget = float(oc["monthly_budget_gbp"])
     if spent + estimate > budget:
-        raise BudgetError(f"Stopped: this month's OpenAI spend is £{spent:.2f}; {n} more images (about "
-                          f"£{estimate:.2f}, at £{each:.3f} each from the {source}) would pass the "
-                          f"£{budget:.2f} budget (monthly_budget_gbp in config.toml [openai_paint]).")
+        raise BudgetError(f"Stopped: this month's OpenAI spend is £{spent:.2f}; the next photo ({n} versions, "
+                          f"about £{estimate:.2f} from the {source}) would pass the £{budget:.2f} budget "
+                          f"(monthly_budget_gbp in config.toml [openai_paint]).")
     return spent, estimate
 
 

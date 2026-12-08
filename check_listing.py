@@ -1,6 +1,6 @@
 """Check a design's listing.md against the shop's rules.
 
-    python check_listing.py            check every design that has a listing.md
+    python check_listing.py            check every design that has a listing.md (except rejected ones)
     python check_listing.py 001        check one design
     python check_listing.py path\\to\\listing.md --source manual
 
@@ -14,11 +14,25 @@ listing.md format:
     - ... (exactly 13, each 20 characters or fewer)
 
     ## Description
-    <text>
+    <intro paragraph>
 
-Checks: title length, 13 unique tags of 20 characters or fewer, the AI disclosure for the
-design's source type, the delivery wording, sizes in cm, paper, frames, "Print only", and no
-"£", "GBP" or "Royal Mail". The rules live in config.toml [listing].
+    SIZES
+    ... (config.toml [listing] template, word for word)
+    PLEASE NOTE
+    <the AI disclosure>
+    Colours may vary slightly between screens.
+
+Checks:
+- title length, and 13 unique tags of 20 characters or fewer;
+- the AI disclosure for the design's source type, under PLEASE NOTE;
+- an intro paragraph, then SIZES, PRINT, FRAMES, DELIVERY, WHAT YOU RECEIVE and PLEASE NOTE, each
+  alone on its line, in that order;
+- the required wording: delivery, sizes in cm, paper, frames, the WHAT YOU RECEIVE line and
+  "Colours may vary slightly between screens.";
+- no "£", "GBP" or "Royal Mail";
+- no real place names (Alps, Swiss, Lake District ...) unless the design's source/provenance.json
+  records "location".
+The rules live in config.toml [listing].
 """
 from __future__ import annotations
 
@@ -28,7 +42,7 @@ from pathlib import Path
 
 from pipeline import index as IX
 from pipeline import load_config
-from pipeline.listing_text import check, parse, source_type_for
+from pipeline.listing_text import check, location_for, parse, source_type_for
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -38,12 +52,21 @@ def main() -> int:
     cfg = load_config()
 
     jobs: list[tuple[Path, str]] = []
+    skipped = 0
     if not args.targets:
+        rejected = {r["number"] for r in IX.read_rows() if r["status"] == "rejected"}
         for d in IX.design_folders():
-            if (d / "listing.md").exists():
-                jobs.append((d / "listing.md", source_type_for(d)))
+            if not (d / "listing.md").exists():
+                continue
+            if d.name[:3] in rejected:          # rejected designs aren't going to Etsy: name one to check it anyway
+                skipped += 1
+                continue
+            jobs.append((d / "listing.md", source_type_for(d)))
+        if skipped:
+            print(f"(skipping {skipped} rejected design{'s' if skipped != 1 else ''}; "
+                  "name one to check it, e.g. check_listing.py 003)")
         if not jobs:
-            print("No listing.md files yet.")
+            print("No listing.md files to check.")
             return 0
     for t in args.targets:
         if t.isdigit():
@@ -63,7 +86,7 @@ def main() -> int:
             print(f"FAIL  {label}: no listing.md")
             failed += 1
             continue
-        problems = check(path.read_text(encoding="utf-8"), stype, cfg)
+        problems = check(path.read_text(encoding="utf-8"), stype, cfg, location_for(path.parent))
         if problems:
             failed += 1
             print(f"FAIL  {label}")

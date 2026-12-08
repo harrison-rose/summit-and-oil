@@ -43,7 +43,10 @@ it too, so the text matches the new images.
 
 Read each listing against the painting. If the title or description describes something that
 isn't in the painting, or the tags are weak, edit `listing.md` directly, keeping the same format
-and every required phrase. Never write "£", "GBP" or "Royal Mail", and never change the AI
+and every required phrase. Only the intro paragraph of the description is yours to change:
+everything from SIZES to the end is the shop's template (`config.toml [listing] template`), word
+for word. Never write "£", "GBP" or "Royal Mail", never name a real place (Alps, Swiss, Lake
+District ...) unless `source/provenance.json` records its `location`, and never change the AI
 disclosure. If there is no approved disclosure for the design's `source_type`, stop and ask the
 user.
 

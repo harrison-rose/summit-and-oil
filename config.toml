@@ -41,7 +41,7 @@ fallback_wall_width_cm = 320   # when no furniture is found: assumed width of th
 
 # Used for Etsy variations (build step 12). Never written into listing.md descriptions.
 [prices_gbp]
-unframed = { A4 = 17, A3 = 20, A2 = 28 }
+unframed = { A4 = 18, A3 = 20, A2 = 28 }   # every order now ships tracked
 framed = { A4 = 39, A3 = 55, A2 = 79 }
 
 [brand]
@@ -59,7 +59,8 @@ tag_max = 20
 # exact wording that must appear in every description (dashes and the x in sizes may vary)
 required = [
   "Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days)",
-  "Print only, no physical painting.",
+  "A physical print on matte paper, either unframed or in the frame you chose. Print only, no physical painting.",
+  "Colours may vary slightly between screens.",
   "A4 (21 × 29.7 cm)",
   "A3 (29.7 × 42 cm)",
   "A2 (42 × 59.4 cm)",
@@ -70,6 +71,42 @@ required = [
   "UK only",
 ]
 banned = ["£", "GBP", "Royal Mail"]
+# The description: Claude's intro paragraph, then exactly this ({disclosure} = the design's AI disclosure).
+# Every listing is rebuilt from it, and the check wants these headings, alone on a line, in this order.
+headings = ["SIZES", "PRINT", "FRAMES", "DELIVERY", "WHAT YOU RECEIVE", "PLEASE NOTE"]
+template = """SIZES
+Available in three sizes, each unframed or framed:
+- A4 (21 × 29.7 cm)
+- A3 (29.7 × 42 cm)
+- A2 (42 × 59.4 cm)
+
+PRINT
+Printed on matte paper, so the colours look soft and rich with no glare.
+
+FRAMES
+Choose a pine frame in black, white or oak, with a shatter-resistant plexiglass front. Framed prints arrive ready to hang.
+
+DELIVERY
+Free tracked UK delivery, usually 2–3 working days after dispatch (dispatched in 1–2 working days). Delivery is UK only.
+
+WHAT YOU RECEIVE
+A physical print on matte paper, either unframed or in the frame you chose. Print only, no physical painting.
+
+PLEASE NOTE
+{disclosure}
+Colours may vary slightly between screens."""
+# Real places may not be named in titles, tags or descriptions, unless the design's source/provenance.json
+# records "location" (then the names in it are allowed). Whole words, any case. "Alpine" is a describing word, so it's fine.
+place_names = [
+  "Alps", "Alpes", "Swiss", "Switzerland", "Austria", "Austrian", "Tyrol", "Tirol", "Bavaria", "Bavarian",
+  "Dolomites", "Chamonix", "Zermatt", "Matterhorn", "Mont Blanc", "Eiger", "Jungfrau", "Grindelwald",
+  "Lauterbrunnen", "Lake District", "Cumbria", "Scotland", "Scottish", "Highlands", "Glencoe", "Glen Coe",
+  "Skye", "Ben Nevis", "Cairngorms", "Snowdonia", "Eryri", "Wales", "Welsh", "Peak District", "Yorkshire",
+  "Rockies", "Rocky Mountains", "Patagonia", "Norway", "Norwegian", "Banff", "Yosemite", "Himalaya",
+  "Himalayas", "Everest", "Pyrenees", "Tatra",
+]
+# Gift searches to use in tags where they fit the painting
+gift_tags = ["nature lover gift", "hiking gift", "housewarming gift", "mountain lover gift"]
 
 # AI disclosure per source type (index.csv source_type), approved by you. Copied word for word into listings.
 [listing.disclosures]
@@ -160,7 +197,7 @@ negative = "(signature:1.4), (text:1.3), (watermark:1.3), handwriting, letters, 
 [openai_paint]
 model = "gpt-image-2.6-sunburst"   # OpenAI: Sunburst "where editing precision matters most" (docs, Dec 2026)
 quality = "medium"                 # low | medium | high (higher costs more)
-n = 4                              # versions per photo, made in one call (input images are paid once)
+n = 2                              # versions per photo, made in one call (the input images are paid once per call)
 sizes = { landscape = "1536x1024", portrait = "1024x1536" }   # follows the photo's orientation
 input_fidelity = ""                # "" = not sent (the docs don't list it for gpt-image-2.x); "high" for gpt-image-1.5
 reference = "assets/style/alpine-valley-reference.png"
@@ -173,8 +210,8 @@ image_in_usd_per_m = 8.0
 image_out_usd_per_m = 30.0
 usd_to_gbp = 0.79
 vat_multiplier = 1.2
-monthly_budget_gbp = 15.0          # a run stops before a call that would take this month's total over this
-est_gbp_per_image = 0.06           # used for the budget check only until the cost log has real calls
+monthly_budget_gbp = 9.48          # = $10 x usd_to_gbp x VAT: your OpenAI monthly limit; a run stops before a call that would pass it
+est_gbp_per_image = 0.08           # used for the budget check only until the cost log has real calls
 prompt = """Image 1 is a landscape photograph. Image 2 is a finished oil painting, given only as a style reference.
 Repaint image 1 as an oil painting in the style of image 2.
 Keep image 1's exact composition, viewpoint and horizon, and all its landmarks: the same mountains, ridgelines, valleys, trees, rocks, water and buildings in the same places, shapes and proportions. Do not copy anything from image 2's scene, only its way of painting.

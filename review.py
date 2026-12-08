@@ -32,7 +32,7 @@ from urllib.parse import unquote, urlparse
 from pipeline import ROOT, load_config
 from pipeline import index as IX
 from pipeline.etsy import is_ready as etsy_ready
-from pipeline.listing_text import check, format_listing, parse, source_type_for
+from pipeline.listing_text import check, format_listing, location_for, parse, source_type_for
 
 PAGE = ROOT / "pipeline" / "review_page.html"
 DESIGNS = IX.DESIGNS_DIR
@@ -117,7 +117,7 @@ def listing_state(design: Path, row: dict, cfg: dict) -> dict:
         "has_text": listing is not None,
         "title": listing["title"] if listing else "", "tags": listing["tags"] if listing else [],
         "description": listing["description"] if listing else "",
-        "problems": check(text_path.read_text(encoding="utf-8"), stype, cfg) if listing else ["no listing.md yet"],
+        "problems": check(text_path.read_text(encoding="utf-8"), stype, cfg, location_for(design)) if listing else ["no listing.md yet"],
     }
 
 
@@ -202,7 +202,7 @@ def save_listing(number: str, data: dict, cfg: dict) -> list[str]:
     tags = [t.strip() for t in data.get("tags", []) if t.strip()]
     text = format_listing(data.get("title", ""), tags, data.get("description", ""))
     (design / "listing.md").write_text(text, encoding="utf-8")
-    return check(text, source_type_for(design), cfg)
+    return check(text, source_type_for(design), cfg, location_for(design))
 
 
 def safe_child(base: Path, name: str) -> Path:
@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
                     design = IX.find_design(number, DESIGNS)
                     tags = [t for t in data.get("tags", []) if t.strip()]
                     text = format_listing(data.get("title", ""), tags, data.get("description", ""))
-                    return self.send_json({"problems": check(text, source_type_for(design), cfg)})
+                    return self.send_json({"problems": check(text, source_type_for(design), cfg, location_for(design))})
                 if action == "save":
                     return self.send_json({"problems": save_listing(number, data, cfg)})
                 if action == "approve":

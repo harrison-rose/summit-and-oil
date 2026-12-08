@@ -19,6 +19,7 @@ listing.md format:
 """
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -54,8 +55,63 @@ def parse(text: str) -> dict:
     return {"title": title, "tags": tags, "description": description, "sections": list(sections)}
 
 
-def check(text: str, source_type: str, cfg: dict) -> list[str]:
-    """Return a list of problems (empty = pass)."""
+def description_sections(body: str, headings: list[str]) -> tuple[str, dict[str, str], list[str]]:
+    """(intro, {heading: text under it}, headings in the order found). A heading counts only alone on its line."""
+    intro, sections, found, current = [], {}, [], None
+    for line in body.splitlines():
+        if line.strip() in headings:
+            current = line.strip()
+            found.append(current)
+            sections[current] = ""
+        elif current is None:
+            intro.append(line)
+        else:
+            sections[current] += line + "\n"
+    return "\n".join(intro).strip(), sections, found
+
+
+def template_text(source_type: str, cfg: dict) -> str:
+    """The fixed part of every description (after the intro), with the design's disclosure."""
+    disclosure = cfg["listing"]["disclosures"].get(source_type, "")
+    return cfg["listing"]["template"].replace("{disclosure}", disclosure).strip()
+
+
+def apply_template(text: str, source_type: str, cfg: dict) -> str:
+    """listing.md text with the description rebuilt as the intro as written + the fixed template.
+    Claude only writes the intro; everything after it is the shop's wording, word for word."""
+    listing = parse(text)
+    intro, _, _ = description_sections(listing["description"], cfg["listing"]["headings"])
+    if not intro or source_type not in cfg["listing"]["disclosures"]:
+        return text
+    return format_listing(listing["title"], listing["tags"], f"{intro}\n\n{template_text(source_type, cfg)}")
+
+
+def place_problems(parts: dict[str, str], cfg: dict, location: str = "") -> list[str]:
+    """Real place names in the title, tags or description. Names that appear in the recorded
+    location (source/provenance.json "location") are allowed."""
+    out = []
+    for name in cfg["listing"].get("place_names", []):
+        pattern = re.compile(rf"\b{re.escape(name)}\b", re.I)
+        if location and pattern.search(location):
+            continue
+        where = [k for k, v in parts.items() if pattern.search(v)]
+        if where:
+            out.append(f"names a real place, \"{name}\" (in the {' and '.join(where)}): not allowed unless "
+                       "source/provenance.json records the location")
+    return out
+
+
+def location_for(design: Path) -> str:
+    """The real location recorded in the design's provenance (set only for photos where you added it)."""
+    try:
+        prov = json.loads((design / "source" / "provenance.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return str(prov.get("location") or "")
+
+
+def check(text: str, source_type: str, cfg: dict, location: str = "") -> list[str]:
+    """Return a list of problems (empty = pass). location: the design's recorded real location, if any."""
     rules = cfg["listing"]
     listing = parse(text)
     problems = []
@@ -89,10 +145,23 @@ def check(text: str, source_type: str, cfg: dict) -> list[str]:
     for phrase in rules["required"]:
         if normalise(phrase) not in norm:
             problems.append(f"description is missing: \"{phrase}\"")
+    headings = rules.get("headings", [])
+    if headings and body:
+        intro, sections, found = description_sections(body, headings)
+        if not intro:
+            problems.append(f"the description must open with an intro paragraph before {headings[0]}")
+        missing = [h for h in headings if h not in found]
+        if missing:
+            problems.append(f"description is missing the heading(s): {', '.join(missing)} (each alone on its own line)")
+        elif found != headings:
+            problems.append(f"headings are out of order: {', '.join(found)} (should be {', '.join(headings)})")
+        elif disclosure and normalise(disclosure) not in normalise(sections[headings[-1]]):
+            problems.append(f"the AI disclosure must be under {headings[-1]}")
     everything = "\n".join([title, *tags, body])
     for word in rules["banned"]:
         if word.lower() in everything.lower():
             problems.append(f"contains \"{word}\" (not allowed)")
+    problems += place_problems({"title": title, "tags": "\n".join(tags), "description": body}, cfg, location)
     return problems
 
 
@@ -132,8 +201,14 @@ def build_prompt(design: Path, source_type: str, cfg: dict) -> str:
         raise ListingTextError(f"no approved AI disclosure for source type '{source_type}' in config.toml "
                                "[listing.disclosures]: add one before listings can be written")
     images = "\n".join(f"- {p}" for p in _images(design))
-    required = "\n".join(f'- "{r}"' for r in rules["required"])
     banned = ", ".join(f'"{b}"' for b in rules["banned"])
+    gifts = ", ".join(f'"{g}"' for g in rules.get("gift_tags", []))
+    location = location_for(design)
+    places = ", ".join(rules.get("place_names", [])[:12])
+    place_rule = (f"The painting shows a real place, recorded as: {location}. You may name it, but no other real place."
+                  if location else
+                  f"Never name a real place (for example {places}) in the title, tags or description: describe "
+                  "the scene instead (\"alpine\", \"mountain\", \"highland\" and so on are fine).")
     return f"""You are writing an Etsy listing for Summit & Oil, a UK shop selling prints of mountain
 landscape oil paintings. Use the Read tool to look at these images of one design (the painting
 itself, and how it looks framed in rooms):
@@ -149,7 +224,9 @@ Write the listing in exactly this format and output nothing else: no preamble, n
 (exactly {rules['tag_count']} lines)
 
 ## Description
-<text>
+<your intro paragraph>
+
+{template_text(source_type, cfg)}
 
 ## Notes
 <one or two sentences for the shop owner, not the customer: does each room's colour and mood
@@ -163,14 +240,17 @@ Rules:
   the painting (the scene, light, season). No prices.
 - Tags: exactly {rules['tag_count']}, each {rules['tag_max']} characters or fewer (count them), lower case,
   no duplicates. Mix subject (mountain, alpine, valley ...), style (oil painting print ...),
-  room or use (living room art ...) and gift searches. Don't repeat one word in every tag.
-- Description: warm, plain English, short paragraphs. Open with one or two sentences about the
-  scene. Then cover the sizes (each available unframed or framed), the matte paper, the frames
-  (pine, in black, white or oak, with shatter-resistant plexiglass, ready to hang), delivery and
-  what the customer receives. It must contain each of these exactly as written (copy them):
-{required}
-- It must also contain this AI disclosure word for word, as its own paragraph:
-  "{disclosure}"
+  room or use (living room art ...) and gift searches. Include gift-intent tags where they fit
+  the painting, such as {gifts}. Don't repeat one word in every tag.
+- Description: write only the intro paragraph, then copy everything from SIZES to the end exactly
+  as shown above (headings in capitals, each on its own line). The intro is 2-4 sentences of warm,
+  plain English: what the painting shows (the landforms, light, season, weather and any building
+  in it), how it is painted (thick, textured brushstrokes), and the rooms it suits. For example:
+  "Snow-covered peaks rise above a deep green alpine valley, with a red-roofed chalet on a sunny
+  meadow in the foreground. Tall spruce trees, wildflowers and wisps of cloud against a bright blue
+  sky complete this summer mountain scene, painted in thick, textured brushstrokes. A lovely fit
+  for a living room, hallway, study or bedroom."
+- {place_rule}
 - Never write {banned}, and no prices anywhere.
 - Don't invent details that aren't visible or stated here (paper weight, inks, "museum quality",
   "hand-signed", artist stories and so on).
@@ -232,8 +312,8 @@ def write_listing(design: Path, cfg: dict, source_type: str | None = None) -> Li
             answer = run_claude(fix, cfg, tools="")      # no need to look at the images again
         new_text, new_notes = split_answer(answer)
         if new_text:
-            text, notes = new_text, new_notes or notes
-            problems = check(text, source_type, cfg)
+            text, notes = apply_template(new_text, source_type, cfg), new_notes or notes
+            problems = check(text, source_type, cfg, location_for(design))
         else:
             problems = ["the answer did not contain a '## Title' section"]
         if not problems:
