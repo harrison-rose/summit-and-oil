@@ -41,6 +41,14 @@ def load_recipes() -> tuple[dict, dict[str, dict]]:
     return data["shared"], {r["id"]: r for r in data["recipe"]}
 
 
+def portrait_spot(img: Image.Image, recipe: dict, cfg: dict) -> R.Placement | None:
+    """A placement for portrait paintings too, if one fits cleanly on plain wall."""
+    p, furniture, note = R.suggest_placement(img, "portrait", recipe["type"], cfg)
+    if p is None or not furniture or "not completely plain" in note:
+        return None
+    return None if R.check_placement(p, img.size, cfg, furniture, recipe["type"]) else p
+
+
 def judge(img: Image.Image, recipe: dict, cfg: dict) -> tuple[R.Placement | None, list[int] | None, str]:
     """Automatic placement and a verdict: ('' = OK, else the reason it was rejected)."""
     p, furniture, note = R.suggest_placement(img, "landscape", recipe["type"], cfg)
@@ -148,10 +156,12 @@ def accept(batch_name: str, numbers: list[int], cfg: dict) -> int:
             continue
         R.save_room(R.Room(id=room_id, file=room_path.name, type=recipe["type"], tags=list(recipe["tags"]),
                            palette=R.palette(img, cfg["rooms"]["palette_colours"], R.frame_box(p, cfg)),
-                           landscape=p, furniture=furniture))
+                           landscape=p, portrait=portrait_spot(img, recipe, cfg), furniture=furniture))
         accepted[str(n)] = room_id
         (batch / "batch.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
-        print(f"  {n}: saved as {room_id}" + (f" (check: {verdict})" if verdict else ""))
+        has_portrait = R.load_rooms() and next(r for r in R.load_rooms() if r.id == room_id).portrait
+        print(f"  {n}: saved as {room_id}" + (" (landscape and portrait)" if has_portrait else " (landscape only)")
+              + (f" (check: {verdict})" if verdict else ""))
     print("Done. Rebuild a design's images with the new rooms:  python process.py --redo NNN")
     return 0
 

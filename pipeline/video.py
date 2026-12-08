@@ -32,6 +32,7 @@ from .finish import master_image
 from .frames import place_on_wall
 from .listing_images import wall
 from .printfiles import a_ratio_crop, to_srgb
+from .room_choice import chosen
 from .upscale import most_textured_box
 
 VIDEO_NAME = "video-etsy.mp4"
@@ -218,6 +219,7 @@ def make_video(design: Path, cfg: dict, override: list[str] | None = None) -> Pa
     tmp = out_path.with_suffix(".tmp.mp4")
     with Image.open(master_image(design / "source")) as im:
         upscaled = im.convert("RGB")
+    override = override or chosen(design)       # the same room as listing image 01
     size = vc["size"]
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size}x{size}", "-r", str(vc["fps"]), "-i", "-",

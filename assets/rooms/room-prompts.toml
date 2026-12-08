@@ -5,7 +5,7 @@
 [shared]
 # added after every recipe's prompt
 style = "photorealistic interior photograph, straight-on frontal view of the wall, camera at chest height facing the wall squarely, one-point perspective, completely empty plain wall above the furniture with nothing hanging on it, soft natural daylight from a side window, calm minimal styling, high detail, sharp focus"
-negative = "picture frame, framed art, painting, poster, artwork, canvas, wall art, pampas grass, tall dried grass, tall plant, floor vase, table lamp, mirror, television, tv, shelf on wall, wall clock, wall lamp, sconce, text, logo, watermark, people, person, angled view, corner view, tilted camera, fisheye, wide angle distortion, cluttered, messy, lowres, blurry, cartoon, illustration, drawing, 3d render, cgi"
+negative = "picture frame, framed art, painting, poster, artwork, canvas, wall art, framed prints, leaning picture frame, gallery wall, pampas grass, tall dried grass, tall plant, floor vase, table lamp, mirror, television, tv, shelf on wall, wall clock, wall lamp, sconce, text, logo, watermark, people, person, angled view, corner view, tilted camera, fisheye, wide angle distortion, cluttered, messy, lowres, blurry, cartoon, illustration, drawing, 3d render, cgi"
 
 [[recipe]]
 id = "living-sage"
@@ -24,3 +24,83 @@ id = "hallway-sage"
 type = "hallway"
 tags = ["sage-oak-warm", "alpine", "green-gold"]
 prompt = "bright entrance hallway, upper wall painted pale stone grey, lower half vertical wood panelling painted muted sage green, narrow oak console table against the wall with a small brass dish and eucalyptus in a glass jar, pale limestone floor, morning light"
+
+# ---------- colour moods (Dec 2026). Each mood suits a kind of painting; the pipeline matches the
+# painting's colours to the rooms, so a wider spread of moods = better matches and more variety.
+
+# Cool white Nordic: snow, blue skies, glaciers
+[[recipe]]
+id = "nordic-living"
+type = "living"
+tags = ["nordic-white", "snow", "cool-blue"]
+prompt = "bright Scandinavian living room, crisp soft white plaster wall, long low pale ash sideboard against the wall with a clear top, only a small white ceramic vase and two books lying flat on it, edge of a light grey boucle sofa with a pale blue linen cushion, pale birch floor, white sheepskin rug, cool clear morning light"
+
+[[recipe]]
+id = "nordic-bedroom"
+type = "bedroom"
+tags = ["nordic-white", "snow", "cool-blue"]
+prompt = "calm Scandinavian bedroom, soft white wall, low pale oak bed with white and pale blue-grey linen bedding against the wall, no headboard, small white bedside table with a ceramic cup at the side, pale wooden floor, cool soft morning light"
+
+[[recipe]]
+id = "nordic-hallway"
+type = "hallway"
+tags = ["nordic-white", "snow", "cool-blue"]
+prompt = "minimal bright entrance hallway, clean white wall, slim pale ash console table against the wall with a small grey stone dish and a glass vase with one white flower, pale grey stone floor, cool daylight"
+
+# Warm cream and terracotta: golden hour, sunsets, autumn
+[[recipe]]
+id = "warm-living"
+type = "living"
+tags = ["warm-terracotta", "golden-hour", "autumn"]
+prompt = "warm Mediterranean-style living room, warm cream limewash wall, low walnut sideboard against the wall with a clear top, only a terracotta clay pot and two books lying flat on it, edge of a rust orange linen sofa with an ochre cushion, warm oak floor, woven rug, golden late afternoon sun"
+
+[[recipe]]
+id = "warm-bedroom"
+type = "bedroom"
+tags = ["warm-terracotta", "golden-hour", "autumn"]
+prompt = "cosy warm bedroom, soft warm cream wall, low wooden bed with terracotta and oatmeal linen bedding against the wall, no headboard, small walnut bedside table with a clay lamp at the side, warm golden hour light"
+
+# Deep navy and slate: dramatic skies, storms, dusk
+[[recipe]]
+id = "slate-living"
+type = "living"
+tags = ["slate-navy", "dramatic", "dusk"]
+prompt = "elegant living room with a deep navy blue painted wall, long low light oak sideboard against the wall with a clear top, only a small brass bowl and two books lying flat on it, edge of a camel leather sofa with a cream cushion, dark herringbone wood floor, soft evening light"
+
+[[recipe]]
+id = "slate-office"
+type = "office"
+tags = ["slate-navy", "dramatic", "dusk"]
+prompt = "calm home study, wall painted dark slate grey-blue, simple light oak desk against the wall with a clear top, only a closed notebook and a small ceramic pot on it, edge of a cognac leather chair, oak floor, soft window light"
+
+# Cabin timber: pine forests, lakes, lodges
+[[recipe]]
+id = "cabin-living"
+type = "living"
+tags = ["cabin-timber", "forest", "lodge"]
+prompt = "cosy mountain cabin living room, wall of smooth pale whitewashed horizontal timber boards, low rustic oak bench against the wall with a clear top, only a woven basket and two books lying flat on it, edge of a forest green wool sofa with a tartan throw, wide plank wooden floor, warm soft daylight"
+
+[[recipe]]
+id = "cabin-bedroom"
+type = "bedroom"
+tags = ["cabin-timber", "forest", "lodge"]
+prompt = "cosy cabin bedroom, plain warm white plaster wall, low wooden bed with forest green and cream wool blankets against the wall, no headboard, small rustic wooden stool as a bedside table with a candle at the side, wide plank floor, soft morning light"
+
+# Stone and linen: neutral, suits anything
+[[recipe]]
+id = "stone-living"
+type = "living"
+tags = ["stone-linen", "neutral", "calm"]
+prompt = "serene neutral living room, warm greige plaster wall, long low light oak sideboard against the wall with a clear top, only a stone grey vase and two books lying flat on it, edge of an oatmeal linen sofa with a taupe cushion, pale oak floor, jute rug, soft diffused daylight"
+
+[[recipe]]
+id = "stone-hallway"
+type = "hallway"
+tags = ["stone-linen", "neutral", "calm"]
+prompt = "calm entrance hallway, warm off-white wall, narrow light oak console table against the wall with a small stone bowl and a linen-wrapped vase of dried olive branches, pale limestone floor, soft daylight"
+
+[[recipe]]
+id = "stone-office"
+type = "office"
+tags = ["stone-linen", "neutral", "calm"]
+prompt = "minimal home study, plain warm white wall, simple pale oak desk against the wall with a clear top, only a linen notebook and a small stone pot on it, edge of a cream upholstered chair, pale oak floor, soft daylight"

@@ -39,6 +39,14 @@ upscale_model = "ultrasharp-4x"   # for room photos: high-fidelity invents a cra
 furniture_width_cm = { living = 170, bedroom = 160, hallway = 110, office = 140, other = 150 }
 fallback_wall_width_cm = 320   # when no furniture is found: assumed width of the whole image
 
+# How a design's rooms are chosen (pipeline/room_choice.py); the choice is saved in designs/NNN/rooms.json
+[room_choice]
+shortlist = 3             # the best-matching living rooms Claude compares
+one_per_mood = true       # shortlist the best room of each colour mood first (a room's first tag), for real choice
+claude_pick = true        # Claude picks the best-looking of the shortlist (your subscription); false = best colour match
+variety_window = 10       # look back over the last this-many designs ...
+variety_penalty = 6.0     # ... and add this to a room's colour distance for each time they used it
+
 # Used for Etsy variations (build step 12). Never written into listing.md descriptions.
 [prices_gbp]
 unframed = { A4 = 18, A3 = 20, A2 = 28 }   # every order now ships tracked

@@ -277,6 +277,16 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - Made for 001 and 012, and checked frame by frame on contact sheets.
    - A ghosted logo over the painting was replaced by a dip to cream.
 
+18. **In progress.** A varied room library and room choice (`pipeline/room_choice.py`, `[room_choice]`).
+   - **Recipes:** six colour moods in `room-prompts.toml` (sage, Nordic white, warm terracotta, slate navy, cabin timber, stone linen) across living rooms, bedrooms, hallways and studies; office rooms can be image 03.
+   - **Portrait:** accepted rooms also get a portrait placement when one fits.
+   - **Choice:**
+     - Scored by colour distance plus 6 per use among the last 10 designs.
+     - The shortlist takes the best room per mood (first tag).
+     - Claude picks from 3 previews (`claude -p`, Read).
+     - The choice is saved in `designs/NNN/rooms.json`, which the video, the pins and `--refinish` reuse. `--redo` re-chooses and remakes the pins.
+   - **Done so far:** Nordic white (2 living rooms, 3 bedrooms).
+   - **Still to generate:** the other moods.
 17. **Done.** Pinterest pins, `pinterest.md` and the gallery wall (`pipeline/pinterest.py`, `[pinterest]`, `--no-pins`, `--gallery`, `--add-to-listings`).
    - The first gallery pin cut off the outer frames, so it became a square room view with the three prints in a row below.
    - `send_to_etsy` now logs "image N of <count>" instead of "of 9".
@@ -295,6 +305,11 @@ Rooms can still be made by hand with Gemini (free) or any image tool, using `doc
 - Step 11: on a scratch copy, Keep moves a painting and its provenance into the inbox, Finish batch deletes the rest, Approve is refused while the check fails and sets `approved` once it passes, Reject records the reason, and requests without the token or with paths outside the folders are refused.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
 - Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.
+- Step 18:
+  - 012 kept a sage room, Claude's reason being that the sage wall flatters its greens and red roof.
+  - 001's golden light went in a Nordic room ("the cool pale-blue wall sets off the painting's warm golden light").
+  - The variety rule gave the two designs different bedrooms.
+  - Without one-per-mood, the shortlist was three sage rooms and the Nordic rooms were never compared.
 - Step 17:
   - Pins for 001 and 012 are 1000×1500, and I viewed them.
   - Both `pinterest.md` files pass: titles of 95 and 87 characters, descriptions of 384 and 446.

@@ -398,7 +398,7 @@ def render_in_room(room_img: Image.Image, painting: Image.Image, placement: Plac
 # ---------- choosing rooms for a painting ----------
 
 HERO_TYPES = ("living",)
-SECOND_TYPES = ("bedroom", "hallway")
+SECOND_TYPES = ("bedroom", "hallway", "office")
 
 
 def _lab(colours: list[list[int]]) -> np.ndarray:

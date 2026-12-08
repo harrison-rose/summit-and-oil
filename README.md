@@ -282,7 +282,14 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 
 Images 01–03 show the painting framed in real-looking rooms. Rooms are photos of an **empty wall** above furniture; the pipeline draws the frame itself (black, white or oak pine, 12 mm moulding, the exact A-paper shape, true to size).
 
-For each painting the pipeline picks the living room (01–02) and the bedroom or hallway (03) whose colours best match the painting. If there is no bedroom or hallway yet, image 03 is skipped and you get a note.
+**How a design's rooms are chosen** (once, when it's processed):
+1. Every living room is scored on how well its colours suit the painting. Rooms used by the last 10 designs are pushed down, so a month of listings doesn't keep reusing the same three rooms.
+2. The shortlist takes the best room from each colour mood: sage, Nordic white, warm terracotta, slate navy, cabin timber or stone linen. This gives a real choice, not three versions of one room.
+3. Claude looks at the 3 shortlisted rooms with the print framed in them and picks the one that looks best: colours that flatter the painting, a frame that stands out, and a photo that would stop someone scrolling on Pinterest. This runs on your Claude subscription.
+4. Image 03 gets the best-scoring bedroom, hallway or study.
+5. The choice is saved in the design's `rooms.json`, including Claude's reason. The video and Pinterest room pin always use the same room as image 01, so a pin leads to a listing whose first photo matches it.
+
+The rooms are chosen again only when you run `--redo` (use it after adding rooms); this also remakes the pins. `--rooms ID,ID` still picks them by hand. If there is no bedroom, hallway or study yet, image 03 is skipped and you get a note. The settings are in `config.toml [room_choice]`; set `claude_pick = false` to use the best colour match without asking Claude.
 
 ### Generating rooms (the usual way)
 
@@ -301,7 +308,20 @@ Rooms are made on this PC from recipes in `assets\rooms\room-prompts.toml` (a pr
    ```
    Each one is upscaled and placed, then added to `rooms.json` (as `living-sage-02`, `living-sage-03` and so on) with the recipe's type and tags. If a frame sits off-centre, run `mark_room.py` on that room (see below) to adjust it.
 
-For a new colour mood, copy a `[[recipe]]` block in `room-prompts.toml`, give it a new `id`, and change the prompt and tags. Keep the furniture low and its top uncluttered, because tall decor hides the furniture top that the frame size is measured from. You can delete old batches in `assets\rooms\candidates\` at any time.
+There are recipes for six colour moods, each matched to a kind of painting:
+
+| Mood | Suits | Recipes |
+|---|---|---|
+| Sage and oak | green meadows | `living-sage`, `bedroom-olive`, `hallway-sage` |
+| Nordic white | snow, blue skies | `nordic-living`, `nordic-bedroom`, `nordic-hallway` |
+| Warm terracotta | golden hour, autumn | `warm-living`, `warm-bedroom` |
+| Slate navy | dramatic skies, dusk | `slate-living`, `slate-office` |
+| Cabin timber | pine forests, lakes | `cabin-living`, `cabin-bedroom` |
+| Stone linen | anything | `stone-living`, `stone-hallway`, `stone-office` |
+
+Aim for 2–3 accepted rooms per recipe, which gives about 35–40 rooms. Accepted rooms also get a placement for portrait paintings when one fits on plain wall. Reject candidates where the model hung its own pictures on the wall or leaned a frame on the furniture, because they compete with your print.
+
+For a new colour mood, copy a `[[recipe]]` block in `room-prompts.toml`, give it a new `id`, and change the prompt and tags. The first tag names the mood, and the shortlist takes one room per mood. Keep the furniture low and its top uncluttered, because tall decor hides the furniture top that the frame size is measured from. You can delete old batches in `assets\rooms\candidates\` at any time.
 
 ### Adding a room by hand
 
@@ -384,6 +404,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 | `[print]` | Print sizes, 300 DPI, JPG quality, the 200 DPI warning level |
 | `[finish]` | The finish step after upscaling: levels clipping, clarity, sharpening, saturation |
 | `[video]` | The listing video: size, frame rate, quality, the length of each part |
+| `[room_choice]` | How rooms are chosen: shortlist size, one per mood, Claude's pick, the variety window and penalty |
 | `[pinterest]` | Pins: size, logo, title and description limits, the boards, banned words; the gallery wall's print size, spacing and caption |
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |

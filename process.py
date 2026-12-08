@@ -44,6 +44,7 @@ from pipeline.finish import finish_design, master_image
 from pipeline.listing_images import make_code_images, make_room_images
 from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
+from pipeline.room_choice import choose as choose_rooms_for
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
 from pipeline.video import VideoError, make_video
@@ -66,14 +67,17 @@ def source_type(provenance: dict | None) -> str:
 
 
 def build_listing_images(design: Path, cfg: dict, rooms: list[str] | None,
-                         closeup: tuple[int, int] | None) -> list[str]:
-    """(Re)build listing-images/ from the finished upscale (or the plain one). Returns notes."""
+                         closeup: tuple[int, int] | None, fresh_rooms: bool = False) -> list[str]:
+    """(Re)build listing-images/ from the finished upscale (or the plain one). Returns notes.
+    The rooms come from the design's rooms.json; fresh_rooms (or none recorded yet) chooses them again."""
     out = design / "listing-images"
     if out.exists():
         shutil.rmtree(out)
     with Image.open(master_image(design / "source")) as im:
         up = im.convert("RGB")
-    _paths, notes = make_room_images(up, out, cfg, rooms)
+    rooms, notes = choose_rooms_for(design, up, cfg, rooms, fresh=fresh_rooms)
+    _paths, room_notes = make_room_images(up, out, cfg, rooms)
+    notes += room_notes
     make_code_images(up, out, cfg, closeup)
     if cfg["video"]["enabled"]:
         notes += build_video(design, cfg, rooms)
@@ -285,7 +289,9 @@ def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
         print(f"No design {int(number):03d} in {designs_dir}")
         return 1
     print(f"Rebuilding listing images for {design.name} ...")
-    notes = build_listing_images(design, cfg, rooms, closeup)
+    notes = build_listing_images(design, cfg, rooms, closeup, fresh_rooms=True)
+    if cfg["pinterest"]["enabled"]:
+        notes += build_pinterest(design, cfg, text=False)     # the pin follows the new hero room
     for n in notes:
         print(f"  {n}")
     keep = "; ".join(n for n in notes if not n.startswith(("01-02:", "03:")))

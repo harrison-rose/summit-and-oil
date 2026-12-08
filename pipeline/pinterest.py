@@ -28,6 +28,7 @@ from .frames import make_frame, place_on_wall
 from .listing_images import art_crop, fit_print
 from .listing_text import ListingTextError, location_for, normalise, parse, place_problems, run_claude
 from .printfiles import SRGB_ICC
+from .room_choice import chosen
 from .upscale import most_textured_box
 
 
@@ -184,6 +185,7 @@ def pin_artwork(art: Image.Image, cfg: dict) -> Image.Image:
 def make_pins(design: Path, cfg: dict, override: list[str] | None = None) -> tuple[list[Path], list[str]]:
     """Write the design's two pins into pinterest/. Returns (paths, notes)."""
     art = load_art(design)
+    override = override or chosen(design)       # the same room as listing image 01
     folder = design / "pinterest"
     paths, notes = [], []
     room = pin_room(art, cfg, override)
