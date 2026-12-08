@@ -11,7 +11,11 @@
                                                 ... with the rooms chosen by hand
     python process.py --closeup 1200,800        choose the texture close-up area (upscale pixels)
     python process.py --no-video                ... without the Etsy listing video
-    python process.py --media 001,012           (re)make the listing video of existing designs
+    python process.py --media 001,012           (re)make the video, Pinterest pins and pinterest.md of existing designs
+    python process.py --no-pins                 ... without the Pinterest pins and pinterest.md
+    python process.py --gallery 003,007,011     a gallery wall of 3 approved designs (listing image + pin)
+    python process.py --gallery 003,007,011 --add-to-listings
+                                                ... and add it to each as listing image 10
     python process.py --compare-models          upscale with each candidate model, build compare.jpg
     python process.py --set-model NAME          save the chosen model in config.toml
 
@@ -39,6 +43,7 @@ from pipeline import index as IX
 from pipeline.finish import finish_design, master_image
 from pipeline.listing_images import make_code_images, make_room_images
 from pipeline.listing_text import ListingTextError, write_listing
+from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
 from pipeline.video import VideoError, make_video
@@ -87,8 +92,27 @@ def build_video(design: Path, cfg: dict, rooms: list[str] | None = None) -> list
     return []
 
 
+def build_pinterest(design: Path, cfg: dict, rooms: list[str] | None = None, text: bool = True) -> list[str]:
+    """The two Pinterest pins and pinterest.md. A failure is a note, not a failed design."""
+    print("  Pinterest pins ...")
+    try:
+        return make_pinterest(design, cfg, rooms, text=text)
+    except (OSError, ValueError) as e:
+        print(f"  WARNING: no pins: {e}")
+        return [f"no pins: {e}"]
+
+
+def note_on(design: Path, designs_dir: Path, notes: list[str]) -> None:
+    """Add notes to the design's row in index.csv (replacing older video/pin notes)."""
+    row = next((r for r in IX.read_rows(designs_dir) if r["number"] == design.name[:3]), None)
+    if row is None:
+        return
+    old = [n for n in row["notes"].split("; ") if n and not n.startswith(("no video", "no pins", "pinterest.md", "pin-room"))]
+    IX.update_row(design.name[:3], designs_dir, notes="; ".join(old + notes))
+
+
 def media(numbers: list[str], designs_dir: Path, cfg: dict, rooms: list[str] | None) -> int:
-    """(Re)make the video for existing designs, without touching anything else."""
+    """(Re)make the video, pins and pinterest.md of existing designs, without touching anything else."""
     failed = 0
     for number in numbers:
         design = IX.find_design(number, designs_dir)
@@ -97,8 +121,32 @@ def media(numbers: list[str], designs_dir: Path, cfg: dict, rooms: list[str] | N
             failed += 1
             continue
         print(f"{design.name}:")
-        failed += bool(build_video(design, cfg, rooms))
+        notes = build_video(design, cfg, rooms) if cfg["video"]["enabled"] else []
+        if cfg["pinterest"]["enabled"]:
+            notes += build_pinterest(design, cfg, rooms)
+        note_on(design, designs_dir, notes)
+        failed += bool(notes)
     return 1 if failed else 0
+
+
+def gallery(numbers: list[str], cfg: dict, rooms: list[str] | None, add: bool) -> int:
+    """The gallery wall: three approved designs in one room (listing image and pin)."""
+    print(f"Gallery wall: {', '.join(f'{int(n):03d}' for n in numbers)}")
+    try:
+        folder, paths = make_gallery(numbers, cfg, rooms)
+    except ValueError as e:
+        print(f"  {e}")
+        return 1
+    for p in paths:
+        print(f"  {p}")
+    if add:
+        for n in add_to_listings(numbers, paths[0], cfg):
+            print(f"  {n}")
+        print("  Designs already on Etsy: upload 10-gallery-wall.jpg in Shop Manager. --redo and --refinish\n"
+              "  rebuild listing-images, so add it again after those.")
+    else:
+        print("  To add gallery-wall.jpg to these listings as image 10, run this again with --add-to-listings.")
+    return 0
 
 
 def run_finish(design: Path, cfg: dict) -> str:
@@ -263,11 +311,16 @@ def main() -> int:
     ap.add_argument("--refinish", metavar="NNN", help="re-apply the finish to an existing design")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     ap.add_argument("--no-video", action="store_true", help="don't make the Etsy listing video")
-    ap.add_argument("--media", metavar="NNN,NNN", help="(re)make the listing video of existing designs")
+    ap.add_argument("--media", metavar="NNN,NNN", help="(re)make the video, pins and pinterest.md of existing designs")
+    ap.add_argument("--no-pins", action="store_true", help="don't make Pinterest pins and pinterest.md")
+    ap.add_argument("--gallery", metavar="NNN,NNN,NNN", help="a gallery wall of 3 approved designs (--rooms ID to pick the room)")
+    ap.add_argument("--add-to-listings", action="store_true", help="with --gallery: add it to each design as listing image 10")
     args = ap.parse_args()
     cfg = load_config()
     if args.no_video:
         cfg["video"]["enabled"] = False
+    if args.no_pins:
+        cfg["pinterest"]["enabled"] = False
     rooms = args.rooms.split(",") if args.rooms else None
     closeup = tuple(int(v) for v in args.closeup.split(",")) if args.closeup else None
 
@@ -291,6 +344,8 @@ def main() -> int:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
+    if args.gallery:
+        return gallery([n.strip() for n in args.gallery.split(",") if n.strip()], cfg, rooms, args.add_to_listings)
     if args.media:
         return media([n.strip() for n in args.media.split(",") if n.strip()], IX.DESIGNS_DIR, cfg, rooms)
     if args.text:
@@ -316,9 +371,13 @@ def main() -> int:
             if not isinstance(e, (UpscaleError, OSError, ValueError)):
                 traceback.print_exc()
             continue
-        if cfg["listing_text"]["auto"] and not args.no_text:
-            write_text(IX.find_design(row["number"], IX.DESIGNS_DIR), row["number"], IX.DESIGNS_DIR, cfg)
-            row = next(r for r in IX.read_rows(IX.DESIGNS_DIR) if r["number"] == row["number"])
+        design = IX.find_design(row["number"], IX.DESIGNS_DIR)
+        text = cfg["listing_text"]["auto"] and not args.no_text
+        if text:
+            write_text(design, row["number"], IX.DESIGNS_DIR, cfg)
+        if cfg["pinterest"]["enabled"]:
+            note_on(design, IX.DESIGNS_DIR, build_pinterest(design, cfg, rooms, text=text))
+        row = next(r for r in IX.read_rows(IX.DESIGNS_DIR) if r["number"] == row["number"])
         print(f"  done: designs/{row['number']}-{row['name']} ({row['orientation']})"
               + (f"\n  notes: {row['notes']}" if row["notes"] else ""))
     print(f"\n{len(images) - failed} processed, {failed} failed." if failed else

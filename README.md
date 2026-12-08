@@ -228,6 +228,33 @@ The painting is only ever scaled, never stretched or recoloured. A video takes a
 ```
 The timings are in `config.toml [video]`. ffmpeg comes with the `imageio-ffmpeg` package, so there's nothing to install separately.
 
+### Pinterest
+
+Every new design also gets a `pinterest\` folder:
+- `pin-room.jpg` (1000×1500): the framed print in the same room as image 01, with the furniture below and a small logo.
+- `pin-artwork.jpg` (1000×1500): the whole painting on cream, a 1:1 close-up of its brushwork, and the logo.
+- `pinterest.md`: written by Claude from the listing and checked.
+  - A keyword-rich title of up to 100 characters.
+  - A description of up to 500 characters, covering the scene, the rooms it suits, gift ideas, and the sizes and frames.
+  - One suggested board from `[pinterest] boards`: Mountain Wall Art, Alpine Art Prints, Cabin Decor, Landscape Oil Painting Prints, Living Room Wall Art or Nature Lover Gifts.
+  - No prices, no "hand-painted", and no real place names unless the photo's location is recorded.
+
+Paste the title and description into Pinterest when you pin, and link the pin to the live Etsy listing. To skip pins, add `--no-pins`. To remake them, with the video, for existing designs, run `--media 001,012`.
+
+**Gallery wall.** This shows three of your approved designs (approved, draft or listed) together in a living room:
+```
+.venv\Scripts\python process.py --gallery 003,007,011
+```
+- It makes `designs\_gallery\003-007-011\` with two images:
+  - `gallery-wall.jpg` (2800×2100), an optional extra listing image;
+  - `gallery-pin.jpg` (1000×1500): the room, the three prints in a row below, and the logo.
+- Both carry the small caption "Other prints sold separately", as must any image showing more than one print.
+- The prints hang at A3, or at A4 if three A3s would be wider than the furniture. `--rooms living-sage-02` picks the room.
+- Add `--add-to-listings` to copy the gallery into each of the three designs as listing image `10-gallery-wall.jpg`.
+  - Etsy allows 20 photos, and one is always kept free for a real photo of a test print, so a design that would go over is skipped with a message.
+  - For designs already on Etsy, upload it in Shop Manager.
+  - `--redo` and `--refinish` rebuild the listing images, so add it again after those.
+
 ### Low resolution warnings
 
 If a painting is too small for a size, `process.py` warns, for example `A2: only 97 effective DPI`. Below 200 DPI the print may look soft. Use a larger source or don't offer that size. The warning is saved in the design's notes in `index.csv`.
@@ -240,7 +267,8 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 | `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `rejected`, `draft`, `listed`, `printshrimp` |
 | `.venv\Scripts\python status.py 001 --note "reshoot rooms"` | Replace a design's notes |
 | `.venv\Scripts\python process.py --redo 001` | Rebuild design 001's listing images and video, e.g. after adding rooms |
-| `.venv\Scripts\python process.py --media 001,012` | Remake the listing video of existing designs |
+| `.venv\Scripts\python process.py --media 001,012` | Remake the listing video, Pinterest pins and `pinterest.md` of existing designs |
+| `.venv\Scripts\python process.py --gallery 003,007,011` | A gallery wall of three approved designs (add `--add-to-listings` for listing image 10) |
 | `.venv\Scripts\python process.py --redo 001 --rooms living-sage-01,hallway-sage-01` | ... choosing the rooms for 01–02 and 03 yourself |
 | `.venv\Scripts\python process.py --redo 001 --closeup 1200,800` | ... choosing where the texture close-up (04) is taken from |
 | `.venv\Scripts\python process.py --text 001` | Rewrite design 001's `listing.md` with Claude (the old one is kept as `listing.prev.md`) |
@@ -356,6 +384,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 | `[print]` | Print sizes, 300 DPI, JPG quality, the 200 DPI warning level |
 | `[finish]` | The finish step after upscaling: levels clipping, clarity, sharpening, saturation |
 | `[video]` | The listing video: size, frame rate, quality, the length of each part |
+| `[pinterest]` | Pins: size, logo, title and description limits, the boards, banned words; the gallery wall's print size, spacing and caption |
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |

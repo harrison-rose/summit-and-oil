@@ -139,6 +139,8 @@ timeout_s = 300
 send_on_approve = true     # Approve on the review page sends the listing to Etsy (once etsy_setup.py has run)
 publish = false            # false = create drafts you publish yourself on Etsy; true = publish straight away
 who_made = "i_did"
+max_photos = 20            # Etsy API: a listing "can include up to 20 images" (createDraftListing image_ids, Dec 2026)
+keep_free_photos = 1       # always leave this many free, for a real photo of a test print
 when_made = "made_to_order"
 quantity_per_option = 10   # stock shown per size/frame option (made to order, so just a number to sell from)
 redirect_uri = "http://localhost:3003/oauth/redirect"   # must match the Callback URL in your Etsy app exactly
@@ -260,3 +262,22 @@ logo_fade_s = 0.5         #    ... the room dips to cream, then the logo fades i
 painting_margin = 0.09    # cream around the whole painting in 1, as a share of its long side
 room_frame_frac = 0.5     # in the room view, the frame is about this share of the width
 logo_frac = 0.42          # logo width as a share of the video
+
+# Pinterest (process.py, for each new design; --no-pins skips): designs/NNN-name/pinterest/
+# pin-room.jpg, pin-artwork.jpg and pinterest.md. Gallery wall: process.py --gallery 003,007,011.
+[pinterest]
+enabled = true
+pin_size = [1000, 1500]       # 2:3, Pinterest's recommended pin shape
+pin_frame_frac = 0.62         # pin-room: the frame fills this share of the width
+logo_width = 170              # px: the small logo on each pin
+jpg_quality = 90
+title_max = 100
+description_max = 500
+boards = ["Mountain Wall Art", "Alpine Art Prints", "Cabin Decor", "Landscape Oil Painting Prints",
+          "Living Room Wall Art", "Nature Lover Gifts"]
+banned = ["£", "$", "GBP", "price", "sale", "discount", "Royal Mail"]
+gallery_size = "A3"           # each print on the gallery wall (A4 if three A3s are wider than the furniture)
+gallery_gap_mm = 80           # between the frames
+gallery_frame_frac = 0.72     # gallery-wall.jpg: the three frames fill this share of the width
+gallery_pin_frame_frac = 0.9  # gallery-pin.jpg
+gallery_caption = "Other prints sold separately"   # on every image showing more than one print

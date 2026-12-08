@@ -326,7 +326,7 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
     for rank, img in enumerate(images, 1):
         if rank in done:
             continue
-        log(f"  uploading image {rank} of 9 ({img.name}) ...")
+        log(f"  uploading image {rank} of {len(images)} ({img.name}) ...")
         alt = f"{listing['title'][:400]} - {img.stem.split('-', 1)[-1].replace('-', ' ')}"
         api.call("POST", f"/v3/application/shops/{sid}/listings/{lid}/images",
                  form={"rank": rank, "overwrite": "true", "alt_text": alt}, files={"image": img})

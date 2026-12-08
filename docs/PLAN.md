@@ -50,6 +50,7 @@ summit-and-oil/
     rooms.py            rooms.json loading, colour-mood matching, frame placement
     listing_images.py   the 9 images
     video.py            the 11 s Etsy listing video (Pillow frames piped to ffmpeg)
+    pinterest.py        Pinterest pins, pinterest.md (Claude, checked), the gallery wall
     listing_text.py     runs `claude -p` to write listing.md
     brand.py            fonts, colours, logo (single-line mountains + ochre sun)
     index.py            designs/index.csv read/write
@@ -76,10 +77,13 @@ summit-and-oil/
     index.csv
     _candidates/        painting candidates waiting for you to pick
     _costs/openai.csv   every OpenAI call: tokens, cost in £ with VAT, month-to-date total
+    _gallery/003-007-011/  gallery-wall.jpg, gallery-pin.jpg
     001-alpine-valley/
       source/  original.png, upscaled-4x.png, provenance.json
       print-files/  A4.jpg A3.jpg A2.jpg
       listing-images/  01-hero.jpg ... 09-info-card.jpg, video-etsy.mp4
+      pinterest/  pin-room.jpg, pin-artwork.jpg
+      pinterest.md
       listing.md
   .claude/commands/process-design.md
   README.md
@@ -161,6 +165,29 @@ When processing, `rooms.py` picks rooms that have a placement for the painting's
    - "£", "GBP" or "Royal Mail";
    - a real place name without a recorded location;
    - a source type with no approved disclosure yet.
+
+**6b. Pinterest** (`pipeline/pinterest.py`, `[pinterest]`). For each new design, after its listing text, `pinterest/` gets two 1000×1500 (2:3) pins:
+- **`pin-room.jpg`:** the hero room from image 01 (same room and frame colour), cropped tall so the frame fills about 62% of the width with the furniture below. A small logo sits on a soft cream badge at the bottom.
+- **`pin-artwork.jpg`:** the whole painting on cream with a paper shadow, then a 1:1 crop of its busiest brushwork (as image 04), then the logo.
+
+**`pinterest.md`** (`## Title`, `## Description`, `## Board`) is written by `claude -p` (no tools) from `listing.md`'s title, tags and intro. It is checked, with up to 3 tries:
+- the title is 100 characters or fewer, and the description 500 or fewer;
+- the board is one of `[pinterest] boards`;
+- none of `[pinterest] banned` (£, $, GBP, price, sale, discount, Royal Mail);
+- no "hand-painted" or "original painting";
+- the same place-name rule as the listing.
+
+`--no-pins` skips the pins and `pinterest.md`; `--media NNN,NNN` remakes them, with the video. A failure is a note on the design.
+
+**Gallery wall** (`process.py --gallery 003,007,011`). Exactly three designs, each approved, draft, listed or printshrimp; any other status is refused.
+- **The room:** the best palette match among living rooms for the first design (or `--rooms ID`), with the hero frame colour for that room.
+- **Hanging:** the prints hang side by side at A3 (`gallery_size`), 80 mm apart, centred on the room's marked placement and on a shared centre line. The scale comes from that A2 placement. If three A3s are wider than the furniture, they drop to A4.
+- **Rendering:** as with images 01–03, only the room is cropped and scaled; each print is drawn at output resolution.
+- **Outputs,** in `designs/_gallery/<numbers>/`:
+  - `gallery-wall.jpg` (2800×2100), with the frames filling about 72% of the width;
+  - `gallery-pin.jpg`: a square room view (three prints side by side don't fit a tall crop of a room), the three prints in a row below, and the logo.
+- **Caption:** both carry a small "Other prints sold separately" tab. Any image showing more than one design needs it; 06 and 07 show one design's options, so they don't.
+- **`--add-to-listings`:** copies `gallery-wall.jpg` into each design as `listing-images/10-gallery-wall.jpg`, which `send_to_etsy` uploads as image 10. It's skipped with a message if it would leave fewer than `[etsy] keep_free_photos` (1) of Etsy's `max_photos` (20; Etsy's API spec: a listing "can include up to 20 images") free, keeping one slot for a real photo of a test print. Not done by default.
 
 **7. Local image generation (ComfyUI).** ComfyUI is installed once (the portable Windows build, in `C:\ComfyUI\ComfyUI_windows_portable`, outside the project) and runs on the RTX 3070 Ti. `pipeline/comfy.py` starts it in the background when needed and stops it afterwards, talks to it over its local HTTP address (`http://127.0.0.1:8188`, free, no account), queues a workflow from `workflows/` and collects the images. Rooms use RealVisXL V5.0 (fp16, licence CreativeML Open RAIL++-M, which allows commercial use of the images) with the settings on its model card (DPM++ SDE Karras, 30 steps, 1152×896). Paintings will use an SDXL model plus an oil-painting style add-on (LoRA) and ControlNet. Settings live in `config.toml [comfyui]` so every image has the same house style.
 
@@ -250,6 +277,10 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - Made for 001 and 012, and checked frame by frame on contact sheets.
    - A ghosted logo over the painting was replaced by a dip to cream.
 
+17. **Done.** Pinterest pins, `pinterest.md` and the gallery wall (`pipeline/pinterest.py`, `[pinterest]`, `--no-pins`, `--gallery`, `--add-to-listings`).
+   - The first gallery pin cut off the outer frames, so it became a square room view with the three prints in a row below.
+   - `send_to_etsy` now logs "image N of <count>" instead of "of 9".
+
 Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
 ## Verification
@@ -264,6 +295,12 @@ Rooms can still be made by hand with Gemini (free) or any image tool, using `doc
 - Step 11: on a scratch copy, Keep moves a painting and its provenance into the inbox, Finish batch deletes the rest, Approve is refused while the check fails and sets `approved` once it passes, Reject records the reason, and requests without the token or with paths outside the folders are refused.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
 - Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.
+- Step 17:
+  - Pins for 001 and 012 are 1000×1500, and I viewed them.
+  - Both `pinterest.md` files pass: titles of 95 and 87 characters, descriptions of 384 and 446.
+  - The checker catches a long title or description, a wrong board, "£", "hand-painted" and "Swiss Alps".
+  - A test gallery (001, 012 and rejected 007) rendered correctly, and `--gallery` refuses 007.
+  - The slot rule adds the gallery at 9 → 10 and 18 → 19, and refuses at 19.
 - Step 16: for 001, the file reads back as h264 High, 1080×1080, 30 fps, 11.00 s, 330 frames, no audio, 3.8 MB.
   - A decoded frame matches the rendered one: about 3 levels mean difference from compression, and a uniform 2-level darkening with no hue shift.
   - `--redo` keeps the video, and `--redo --no-video` leaves it out.
