@@ -204,11 +204,11 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 ## Build order (test each step on alpine valley before moving on)
 0. **Done.** Plan and room prompts in `docs/`, Python 3.12, `.venv`, `requirements.txt`, `git init`, `.gitignore`, fonts (google/fonts GitHub, OFL), the painting in the inbox, `config.toml`.
 1. **Done.** Upscale and model comparison. You picked high-fidelity-4x.
-2. **Done.** Print files and DPI check. Later added: the finish step (`pipeline/finish.py`, `[finish]`), between upscaling and print files.
-   - Levels at 0.5%/0.5%, on brightness and applied to all channels.
-   - Clarity: unsharp mask, radius 40, 20%.
-   - Sharpening: radius 1.2, 60%, threshold 3.
-   - Saturation ×1.05.
+2. **Done.** Print files and DPI check. Later added: the finish step (`pipeline/finish.py`, `[finish]`), between upscaling and print files. Tested on 001: `finish-compare.jpg` reviewed. No area is crushed or blown, and the A4 print traces to `finished-4x.png`.
+   - Levels at 0.5%/0.5%, measured on each pixel's darkest and brightest channel and applied to all channels. Measuring on brightness was tried first: on 001 it set 34–223 and clipped red in 8% of pixels, so the snow went cream. Per channel it sets 16–251.
+   - Clarity: an unsharp mask, radius 40, now 0% (off). At 20% the brush ridges looked embossed and AI-made, and you preferred the plain version.
+   - Sharpening: radius 1.2, threshold 3, now 0% (off) for the same reason. You chose levels and colour only, after comparing four options on 001.
+   - Saturation up to ×1.05, gamut-safe: no pixel is pushed past 0 or 255. Pillow's plain colour boost doubled the clipped dark greens.
    - Print files and listing images use `finished-4x.png`. Each design gets `finish-compare.jpg`; `--no-finish` skips the step and `--refinish NNN` re-applies it.
 3. **Done.** `frames.py` (the code-drawn frames), `rooms.py` (rooms.json, placement suggestion), and `mark_room.py` with live preview.
 4. **Done.** Images 04–09 (no rooms needed), reviewed.

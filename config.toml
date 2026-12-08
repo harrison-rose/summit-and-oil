@@ -232,11 +232,11 @@ modern = "contemporary oil painting, muted earthy palette of sage green, ochre, 
 # change these and run  python process.py --refinish NNN  to try again. --no-finish skips it.
 [finish]
 enabled = true
-clip_low_pct = 0.5        # % of pixels (by brightness) pushed to pure black: removes grey haze
-clip_high_pct = 0.5       # % pushed to pure white
+clip_low_pct = 0.5        # % of pixels clipped to black (in their darkest channel): removes grey haze
+clip_high_pct = 0.5       # % clipped to white (in their brightest channel)
 clarity_radius = 40       # px at the upscaled size: large radius = midtone punch, not edge sharpening
-clarity_amount = 20       # % (keep it low)
+clarity_amount = 0        # % (0 = off: at 20% the brush ridges looked embossed and AI-made; 10% is the most to try)
 sharpen_radius = 1.2      # px: crisp edges
-sharpen_amount = 60       # %
+sharpen_amount = 0        # % (0 = off, for the same reason; 60 was tried)
 sharpen_threshold = 3     # skip differences smaller than this (flat areas, paper texture), so no halos or noise
-saturation = 1.05         # 5% more colour for matte paper
+saturation = 1.05         # up to 5% more colour for matte paper (never past a channel's limit)

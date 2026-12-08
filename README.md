@@ -203,10 +203,10 @@ designs\001-alpine-valley\
 
 After upscaling, each painting gets a finish before the print files and listing images are made from it. Both use the finished version.
 
-1. **Levels:** the darkest and brightest 0.5% of pixels are clipped, which removes grey haze. The points are measured on brightness and applied equally to all colours, so the palette doesn't shift.
-2. **Clarity:** a gentle, wide unsharp mask for midtone punch.
-3. **Sharpening:** a fine unsharp mask with a threshold, so edges get crisper without halos or grain.
-4. **Saturation:** 5% more colour, for matte paper.
+1. **Levels:** the black and white points are set so only about 0.5% of pixels clip at each end, which removes grey haze. They are measured on each pixel's darkest and brightest colour channel, not its overall brightness. Measuring on brightness clipped the red in about 8% of 001's pixels and turned sunlit snow flat cream. The points are applied equally to all colours, so the hues don't shift.
+2. **Clarity:** a wide unsharp mask for midtone punch. **Off** (`clarity_amount = 0`): it made the brush ridges look embossed and AI-made. 10% is the most worth trying.
+3. **Sharpening:** a fine unsharp mask with a threshold. **Off** (`sharpen_amount = 0`) for the same reason.
+4. **Saturation:** up to 5% more colour, for matte paper, held back on any pixel where a colour channel would clip.
 
 Check `finish-compare.jpg` in each design folder: the whole painting before and after, plus a 1:1 detail. The settings are in `config.toml [finish]`. To try different settings on a design that's already processed, change them and run:
 ```

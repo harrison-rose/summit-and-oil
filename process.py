@@ -3,7 +3,7 @@
     python process.py                           process everything in inbox/
     python process.py --no-text                 ... without writing listing.md
     python process.py --text 001                (re)write design 001's listing.md with Claude
-    python process.py --no-finish               ... without the finish step (levels, clarity, sharpening)
+    python process.py --no-finish               ... without the finish step (levels and colour)
     python process.py --refinish 001            re-apply the finish to design 001 with the current
                                                 [finish] settings, and rebuild its print files and images
     python process.py --redo 001                rebuild design 001's listing images (e.g. after adding rooms)
@@ -70,7 +70,10 @@ def build_listing_images(design: Path, cfg: dict, rooms: list[str] | None,
 
 
 def run_finish(design: Path, cfg: dict) -> str:
-    print("  finish (levels, clarity, sharpening, saturation) ...")
+    fc = cfg["finish"]
+    steps = ["levels"] + [n for n, k in (("clarity", "clarity_amount"), ("sharpening", "sharpen_amount")) if fc[k] > 0]
+    steps += ["saturation"] if fc["saturation"] != 1 else []
+    print(f"  finish ({', '.join(steps)}) ...")
     info = finish_design(design / "source", design, cfg["finish"])
     print(f"  levels {info['black_point']}-{info['white_point']}; check finish-compare.jpg")
     return f"finish: levels {info['black_point']}-{info['white_point']}"
@@ -224,7 +227,7 @@ def main() -> int:
     ap.add_argument("--rooms", metavar="HERO,SECOND", help="room ids for images 01-02 and 03")
     ap.add_argument("--text", metavar="NNN", help="(re)write an existing design's listing.md with Claude")
     ap.add_argument("--no-text", action="store_true", help="don't write listing.md for new designs")
-    ap.add_argument("--no-finish", action="store_true", help="skip the finish step (levels, clarity, sharpening)")
+    ap.add_argument("--no-finish", action="store_true", help="skip the finish step (levels and colour)")
     ap.add_argument("--refinish", metavar="NNN", help="re-apply the finish to an existing design")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     args = ap.parse_args()
