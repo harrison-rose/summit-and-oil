@@ -151,6 +151,11 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
   - The painting is repainted from itself through the photo workflow. Strength sets the denoise and the outline guidance (`revise_strength` in config.toml).
   - Results are a new candidate batch, and the provenance records the change history.
   - "buildings" leaves the negative prompt when the scene has a hut or barn.
+- **No text:** the negative prompt weights signature/text/watermark. After each painting, `pipeline/text_check.py` checks it:
+  - It cuts the edges into 16 tiles and Claude says which tiles contain writing.
+  - In those tiles, pen strokes are wiped with OpenCV inpainting, using a contrast-adaptive threshold.
+  - The patches are repainted with img2img and a latent noise mask (denoise 0.5, then 0.75), then pasted back with a feathered edge.
+  - If writing is still there after 2 attempts, the painting is rejected. `--clean BATCH` runs the same check on an existing batch.
 - Themes spread output across scenes, so the shop does not fill with near-identical valleys.
 - Every candidate gets a `provenance.json`: source type, photo file and licence (if any), prompt, model, seed and settings.
 - Disclosure wording per source type (approved; in `config.toml [listing.disclosures]`):
@@ -161,7 +166,12 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 ## Build order (test each step on alpine valley before moving on)
 0. **Done.** Plan and room prompts in `docs/`, Python 3.12, `.venv`, `requirements.txt`, `git init`, `.gitignore`, fonts (google/fonts GitHub, OFL), the painting in the inbox, `config.toml`.
 1. **Done.** Upscale and model comparison. You picked high-fidelity-4x.
-2. **Done.** Print files and DPI check.
+2. **Done.** Print files and DPI check. Later added: the finish step (`pipeline/finish.py`, `[finish]`), between upscaling and print files.
+   - Levels at 0.5%/0.5%, on brightness and applied to all channels.
+   - Clarity: unsharp mask, radius 40, 20%.
+   - Sharpening: radius 1.2, 60%, threshold 3.
+   - Saturation ×1.05.
+   - Print files and listing images use `finished-4x.png`. Each design gets `finish-compare.jpg`; `--no-finish` skips the step and `--refinish NNN` re-applies it.
 3. **Done.** `frames.py` (the code-drawn frames), `rooms.py` (rooms.json, placement suggestion), and `mark_room.py` with live preview.
 4. **Done.** Images 04–09 (no rooms needed), reviewed.
 5. **Done.** Images 01–03, using the first rooms (living-sage-01, hallway-sage-01), reviewed.

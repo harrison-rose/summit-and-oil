@@ -68,6 +68,12 @@ Written scenes in `sources\themes.toml` (Alps, Lake District, Highlands, Dolomit
 ```
 
 Both ways, blurry results and near-duplicates are dropped automatically, into the batch's `rejected\` folder.
+
+**No text on paintings.** Image models often add a fake painter's signature, even when told not to. After each painting, Claude checks its edges for any writing: signatures, initials, letters or dates. Each patch with writing is wiped, lightly repainted and blended back in, and the rest of the painting isn't touched. If writing is still there after two tries, the painting is dropped. This adds about 4 seconds per painting, plus about 40 seconds per repair. To clean a batch made before this existed:
+```
+.venv\Scripts\python generate_paintings.py --clean photos-20261203-154540
+```
+The settings are `text_check`, `text_attempts` and `text_repaint_denoise` in `config.toml [paintings]`.
 2. Open the review page and go to the **Paintings** tab:
    ```
    .venv\Scripts\python review.py
@@ -137,11 +143,27 @@ Each painting takes about 30 seconds. A painting that fails stays in `inbox\` an
 
 ```
 designs\001-alpine-valley\
-  source\          original.png, upscaled-4x.png (and provenance.json if it came with one)
+  source\          original.png, upscaled-4x.png, finished-4x.png (and provenance.json if it came with one)
   print-files\     A4.jpg, A3.jpg, A2.jpg  -> upload these to PrintShrimp
   listing-images\  01-hero ... 09-info-card  -> upload these to Etsy, in order
+  finish-compare.jpg  before/after the finish step
   listing.md       title, tags, description
 ```
+
+### The finish step
+
+After upscaling, each painting gets a finish before the print files and listing images are made from it. Both use the finished version.
+
+1. **Levels:** the darkest and brightest 0.5% of pixels are clipped, which removes grey haze. The points are measured on brightness and applied equally to all colours, so the palette doesn't shift.
+2. **Clarity:** a gentle, wide unsharp mask for midtone punch.
+3. **Sharpening:** a fine unsharp mask with a threshold, so edges get crisper without halos or grain.
+4. **Saturation:** 5% more colour, for matte paper.
+
+Check `finish-compare.jpg` in each design folder: the whole painting before and after, plus a 1:1 detail. The settings are in `config.toml [finish]`. To try different settings on a design that's already processed, change them and run:
+```
+.venv\Scripts\python process.py --refinish 009
+```
+This redoes the finish, the print files and the listing images. For a design already on Etsy, upload the new photos in Shop Manager yourself. To process without the finish, add `--no-finish`; to turn it off for good, set `enabled = false`.
 
 The 9 listing images: 01 close hero (the thumbnail), 02 room view, 03 second room, 04 texture close-up, 05 frame corner, 06 frame options, 07 size guide, 08 unframed, 09 info card.
 
@@ -269,6 +291,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 |---|---|
 | `[upscayl]` | Upscayl's location and the painting upscale model (`high-fidelity-4x`) |
 | `[print]` | Print sizes, 300 DPI, JPG quality, the 200 DPI warning level |
+| `[finish]` | The finish step after upscaling: levels clipping, clarity, sharpening, saturation |
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |

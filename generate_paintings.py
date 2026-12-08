@@ -42,6 +42,7 @@ from pipeline import CONFIG_PATH, ROOT, load_config
 from pipeline import index as IX
 from pipeline.brand import label_font
 from pipeline.comfy import ComfyError, ComfyUI, load_workflow
+from pipeline.text_check import find_writing, mask_image, paste_feathered, wipe_strokes
 
 THEMES = ROOT / "sources" / "themes.toml"
 OWN_PHOTOS = ROOT / "photos"                       # your own photos: the drop folder
@@ -195,6 +196,79 @@ def judge(img: Image.Image, h: int, cfg: dict, seen: list[tuple[str, int]], phot
     return ""
 
 
+def clean_text(comfy: ComfyUI, img: Image.Image, values: dict, cfg: dict, seed: int
+               ) -> tuple[Image.Image, str, str]:
+    """Paint out writing (fake signatures and the like) near the edges.
+    Returns (image, verdict, note): verdict is non-empty if writing is still there afterwards.
+    Each attempt wipes the pen strokes, repaints the patches (more firmly on later attempts) and pastes
+    them back with a soft edge; working files go in a temporary folder."""
+    import tempfile
+    tries = cfg["paintings"]["text_attempts"]
+    base = cfg["paintings"]["text_repaint_denoise"]
+    repainted = 0
+    with tempfile.TemporaryDirectory(prefix="_tmp-clean-", dir=IX.DESIGNS_DIR) as tmp:   # inside the project, so Claude can read the check sheet
+        work = Path(tmp)
+        for attempt in range(tries + 1):
+            boxes = find_writing(img, work, cfg)
+            if boxes is None:
+                return img, "", "text check could not run"
+            if not boxes:
+                return img, "", (f"writing painted out ({repainted} patch{'es' if repainted != 1 else ''})"
+                                 if repainted else "")
+            if attempt == tries:
+                return img, f"writing left after {tries} repaints", f"writing found in {len(boxes)} patch(es)"
+            src, mask_path = work / "src.png", work / "mask.png"
+            wipe_strokes(img, boxes).save(src)                # 1. wipe the pen strokes from the surrounding paint
+            mask = mask_image(img.size, boxes, mask_path)
+            wf = load_workflow("painting_inpaint", {           # 2. repaint the patches for brush texture
+                "checkpoint": values["checkpoint"], "image": comfy.upload_image(src, "summit-clean-src.png"),
+                "mask": comfy.upload_image(mask_path, "summit-clean-mask.png"), "positive": values["positive"],
+                "negative": values["negative"], "seed": seed + 1000 * (attempt + 1), "steps": values["steps"],
+                "cfg": values["cfg"], "sampler": values["sampler"], "scheduler": values["scheduler"],
+                "denoise": min(0.8, base + 0.25 * attempt)})
+            img = paste_feathered(img, comfy.run(wf)[0], mask)  # 3. soft-edged paste; the rest stays as it was
+            repainted += len(boxes)
+    return img, "", ""
+
+
+def clean_batch(source: str, cfg: dict) -> int:
+    """Check every painting in a batch (or one painting) for writing and paint it out in place."""
+    path = Path(source)
+    if not path.exists() and (candidates_dir() / source).is_dir():
+        path = candidates_dir() / source
+    imgs = sorted(p for p in path.glob("*.png") if not p.name.startswith("_")) if path.is_dir() else [path]
+    if not imgs or not imgs[0].exists():
+        print(f"No paintings in {source}")
+        return 1
+    work = imgs[0].parent
+    with ComfyUI(cfg) as comfy:
+        for img_path in imgs:
+            prov_path = img_path.with_suffix(".json")
+            prov = json.loads(prov_path.read_text(encoding="utf-8")) if prov_path.exists() else {}
+            s = prov.get("settings", {})
+            values = {"checkpoint": prov.get("model") or cfg["paintings"]["checkpoint"],
+                      "positive": prov.get("prompt") or "oil painting of a mountain landscape",
+                      "negative": cfg["paintings"]["negative"], "steps": s.get("steps", cfg["paintings"]["steps"]),
+                      "cfg": s.get("cfg", cfg["paintings"]["cfg"]), "sampler": s.get("sampler", cfg["paintings"]["sampler"]),
+                      "scheduler": s.get("scheduler", cfg["paintings"]["scheduler"])}
+            t = time.time()
+            with Image.open(img_path) as im:
+                img = im.convert("RGB")
+            img2, verdict, note = clean_text(comfy, img, values, cfg, prov.get("seed", 0))
+            if img2 is not img:
+                img2.save(img_path)
+            prov["text_check"] = note or "no writing"
+            if verdict:
+                prov["rejected"] = verdict
+                (work / "rejected").mkdir(exist_ok=True)
+                shutil.move(img_path, work / "rejected" / img_path.name)
+                prov_path = work / "rejected" / prov_path.name
+                (work / prov_path.name).unlink(missing_ok=True)
+            prov_path.write_text(json.dumps(prov, indent=2), encoding="utf-8")
+            print(f"  {img_path.name}: {time.time() - t:4.1f} s  {note or 'no writing'}" + (f"  DROPPED: {verdict}" if verdict else ""))
+    return 0
+
+
 def generate(jobs: list[dict], label: str, cfg: dict, portrait: bool, style: str, seed: int | None) -> Path:
     """jobs: dicts with name, source_type, prompt and (for photos) photo, photo_info."""
     batch = make_batch(label)
@@ -234,8 +308,11 @@ def generate(jobs: list[dict], label: str, cfg: dict, portrait: bool, style: str
                 values.update(job.get("overrides", {}))
             t = time.time()
             img = comfy.run(load_workflow(workflow, values))[0]
+            text_verdict, text_note = "", ""
+            if cfg["paintings"]["text_check"]:
+                img, text_verdict, text_note = clean_text(comfy, img, values, cfg, seed + i)
             h = dhash(img)
-            verdict = judge(img, h, cfg, seen, photo_hash)
+            verdict = text_verdict or judge(img, h, cfg, seen, photo_hash)
             stem = f"{i:02d}"
             provenance = {
                 "name": job["name"], "source_type": job["source_type"], "theme": job.get("theme"),
@@ -250,6 +327,7 @@ def generate(jobs: list[dict], label: str, cfg: dict, portrait: bool, style: str
                    if job.get("photo") else {}),
                 "created": datetime.now().isoformat(timespec="seconds"),
                 "scene_text": job["scene_text"],      # the scene part of the prompt, used when revising
+                "text_check": text_note or None,
             } | job.get("extra", {})
             folder = batch / "rejected" if verdict else batch
             if verdict:
@@ -260,7 +338,8 @@ def generate(jobs: list[dict], label: str, cfg: dict, portrait: bool, style: str
                 kept += 1
             img.save(folder / f"{stem}.png")
             (folder / f"{stem}.json").write_text(json.dumps(provenance, indent=2), encoding="utf-8")
-            print(f"  {stem}: {time.time() - t:4.1f} s  {job['name']}" + (f"  DROPPED: {verdict}" if verdict else ""))
+            print(f"  {stem}: {time.time() - t:4.1f} s  {job['name']}" + (f"  ({text_note})" if text_note else "")
+                  + (f"  DROPPED: {verdict}" if verdict else ""))
     if not any((batch / "rejected").iterdir()):
         (batch / "rejected").rmdir()
     print(f"\n{kept} candidates kept, {dropped} dropped. Pick the keepers on the review page:\n"
@@ -482,6 +561,7 @@ def main() -> int:
     src.add_argument("--set-style", metavar="NAME", help="save the house style in config.toml")
     src.add_argument("--list", action="store_true", help="list themes, styles and photos")
     src.add_argument("--revise", metavar="PAINTING", help="change a painting: a design number or a candidate image")
+    src.add_argument("--clean", metavar="BATCH", help="paint out writing (fake signatures) in a batch or one painting")
     ap.add_argument("--count", type=int, help="paintings per theme (default 8) or per photo (default 4)")
     ap.add_argument("--keep-photos", action="store_true", help="leave painted photos where they are")
     ap.add_argument("--change", help='with --revise: the change in plain words, e.g. "warmer evening light"')
@@ -497,6 +577,12 @@ def main() -> int:
         set_style(args.set_style, cfg)
         print(f"Saved house_style = {args.set_style} in config.toml")
         return 0
+    if args.clean:
+        try:
+            return clean_batch(args.clean, cfg)
+        except ComfyError as e:
+            print(f"ERROR: {e}")
+            return 1
     if args.revise:
         if not (args.change or "").strip():
             print('Say what to change, e.g. --change "less snow on the peaks"')

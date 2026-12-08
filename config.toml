@@ -144,12 +144,15 @@ revise_count = 3            # versions per change
 photo_denoise = 0.7        # how much a photo is repainted (1 = only its outlines kept, lower = more of its colours)
 canny_low = 0.15           # edge detection thresholds (0-1): lower finds more edges
 canny_high = 0.45
+text_check = true           # Claude checks the edges of every painting for writing (fake signatures); found writing is painted out
+text_repaint_denoise = 0.5  # how freely a patch with writing is repainted after the strokes are wiped (low = blends in)
+text_attempts = 2           # repaints before a painting with writing left is dropped
 min_sharpness = 15         # detail in the sharper parts of a painting; blurred ones score under 8, misty but good ones about 30
 duplicate_distance = 6     # perceptual-hash bits: closer than this to another painting = duplicate, dropped
 photo_distance = 8         # ... closer than this to the source photo = too little changed, dropped
 photo_style = "detailed"   # style for paintings from your photos (photos\ folder), modelled on 001
 house_style = "classic"    # chosen from the style sheet
-negative = "photo, photograph, photorealistic, 3d render, cgi, digital art, airbrushed, smooth plastic, text, signature, watermark, logo, frame, border, people, person, animals, buildings, cars, road, power lines, lowres, blurry, jpeg artifacts, oversaturated, neon, hdr"
+negative = "(signature:1.4), (text:1.3), (watermark:1.3), handwriting, letters, initials, artist name, logo, photo, photograph, photorealistic, 3d render, cgi, digital art, airbrushed, smooth plastic, frame, border, people, person, animals, buildings, cars, road, power lines, lowres, blurry, jpeg artifacts, oversaturated, neon, hdr"
 
 [paintings.styles]
 detailed = "detailed realistic oil painting on canvas, fine short impasto brushstrokes, visible paint texture, true-to-life natural colours, soft warm sunlight, crisp detail in trees, rocks and snow, classical fine art landscape painting"
@@ -157,3 +160,17 @@ classic = "traditional oil painting on canvas, rich impasto brushstrokes, visibl
 romantic = "romantic 19th-century landscape oil painting, luminous atmospheric light, soft glazed layers, majestic scale, delicate fine brushwork, gallery masterpiece"
 impressionist = "loose plein air oil painting, impressionist broken brushwork, vibrant fresh daylight colours, bold confident strokes, painted outdoors, textured canvas"
 modern = "contemporary oil painting, muted earthy palette of sage green, ochre, slate blue and cream, simplified calm shapes, soft matte paint texture, minimal serene composition"
+
+# Finish step (process.py, after upscaling): levels, clarity, sharpening and a saturation lift.
+# Print files and listing images use the finished image. Check each design's finish-compare.jpg;
+# change these and run  python process.py --refinish NNN  to try again. --no-finish skips it.
+[finish]
+enabled = true
+clip_low_pct = 0.5        # % of pixels (by brightness) pushed to pure black: removes grey haze
+clip_high_pct = 0.5       # % pushed to pure white
+clarity_radius = 40       # px at the upscaled size: large radius = midtone punch, not edge sharpening
+clarity_amount = 20       # % (keep it low)
+sharpen_radius = 1.2      # px: crisp edges
+sharpen_amount = 60       # %
+sharpen_threshold = 3     # skip differences smaller than this (flat areas, paper texture), so no halos or noise
+saturation = 1.05         # 5% more colour for matte paper
