@@ -37,28 +37,64 @@ All commands below are for PowerShell, run from the project folder (`C:\Dev\summ
      - Download `diffusion_pytorch_model.safetensors` from https://huggingface.co/xinsir/controlnet-canny-sdxl-1.0, save it as `xinsir-controlnet-canny-sdxl-1.0.safetensors` in `...\ComfyUI\models\controlnet\`.
 
    You never need to start ComfyUI yourself: `generate_rooms.py` and `generate_paintings.py` start and stop it. If you install it somewhere else, change `config.toml [comfyui] dir`.
-5. **Restore your backups** of `designs\` and `assets\rooms\` (see [Backups](#backups)). Room images are not in git; only their positions and tags (`assets\rooms\rooms.json`) are.
+5. **OpenAI API key** (for painting your photos; paid per image, see below):
+   - Create a key at https://platform.openai.com/api-keys and add some credit to the account.
+   - Press Start, type "environment" and open **Edit environment variables for your account**.
+   - Under "User variables", click **New...**: name `OPENAI_API_KEY`, value your key. Click OK, then OK.
+   - Close and reopen PowerShell (and the review page) so they see it.
+
+   Don't type the key into a PowerShell command (it would be saved in PowerShell's history), and never put it in `config.toml` or any file in the project.
+6. **Restore your backups** of `designs\` and `assets\rooms\` (see [Backups](#backups)). Room images are not in git; only their positions and tags (`assets\rooms\rooms.json`) are.
 
 ---
 
 ## Making paintings
 
-The generator paints mountain landscapes on this PC, using ComfyUI with SDXL. It's free, and you pick the keepers.
+Your photos are painted by OpenAI's image API (paid, a few pence an image). Theme paintings and changes to a painting are made on this PC with ComfyUI and SDXL, for free. Either way, you pick the keepers.
 
 ### From your photos (the usual way)
 
-Your photos are the reference. Each one is repainted as a detailed oil painting in the style of 001, keeping its composition, colours, season and light.
+Your photos are the reference. Each one is repainted as an oil painting in the style of 001, keeping the photo's exact composition and landmarks. OpenAI's `gpt-image-2.6-sunburst` model does the painting; OpenAI recommends it where editing precision matters most. It gets two images: your photo, and 001's painting (`assets\style\alpine-valley-reference.png`) as the style reference. The prompt asks it to:
+- paint with impasto in the foreground, a softer, hazier distance and a calm sky;
+- use warm late-afternoon light, crisp edges, deep darks and bright highlights;
+- remove pylons, roads, cars, people and signs;
+- add no text, signature, frame or border, and no yellow cast.
 
-1. Drop your photos into the `photos\` folder. Use photos you took yourself. Landscape and portrait photos both work.
+The prompt is `prompt` in `config.toml [openai_paint]`, and you can edit it.
+
+1. Drop your photos into the `photos\` folder. Use photos you took yourself. Landscape and portrait photos both work: the painting is 1536×1024 or 1024×1536 to match.
 2. On the review page, click **Paint photos** (top right), or run:
    ```
    .venv\Scripts\python generate_paintings.py --photos
    ```
-   Each photo gets 4 painted versions, about 3 minutes per photo. Claude describes each photo once (season, light, colours) so the painting stays true to it. The description is saved in a `.json` next to the photo, and you can edit it to steer the painting. Painted photos move to `photos\done\`, so they aren't painted again.
+   - Each photo gets 4 versions (`n`), made in one call, in about 1–2 minutes. Each photo has its own batch, named after it.
+   - `--limit 3` paints only the first 3 photos, and `--count 2` makes 2 versions instead of 4.
+   - Painted photos move to `photos\done\`, so they aren't painted again.
+   - Claude checks each version's edges for writing, and versions with writing go to the batch's `rejected\` folder.
+   - A version that looks like an existing design (for example, a photo you've painted before) is kept with a note.
 3. On the **Paintings** tab, keep the best version of each photo, then click **Finish batch**.
 4. Click **Process inbox**. The listings use the disclosure for paintings made from a photograph.
 
-Free photos from other photographers go in `sources\photos\cc0\` instead, each with a `.json` giving the `url`, `author` and `licence`; photos without one are skipped. Paintings that stay too close to someone else's photo are dropped.
+**Cost and budget.**
+- Every call is priced from the tokens OpenAI reports, at the rates in `config.toml [openai_paint]`, converted to pounds with VAT added (`usd_to_gbp`, `vat_multiplier`).
+- Each call is logged in `designs\_costs\openai.csv`, with the month's running total.
+- Before each photo, the cost is estimated from your average cost per image so far, and the run stops if it would take the month over `monthly_budget_gbp` (£15).
+- `quality` (medium) and `n` (4) are the main things that change the cost.
+
+**Provenance.** Each version's `.json` records:
+- the original photo file and whether it's yours or licensed;
+- the model, quality, size and date;
+- the prompt and the cost.
+
+It travels with the painting into `source\provenance.json`. If you add `"location": "..."` to a photo's `.json` before painting it, the listing may name that place.
+
+**On this PC instead:** `--local` paints photos with ComfyUI as before (free, but the result drifts from the photo):
+```
+.venv\Scripts\python generate_paintings.py --photos --local
+```
+Claude describes each photo once (season, light, colours) for the prompt. The description is saved in the photo's `.json`.
+
+Free or licensed photos from other photographers go in `sources\photos\cc0\` instead, each with a `.json` giving the `url`, `author` and `licence`; photos without one are skipped.
 
 ### From a theme (no photo)
 
@@ -295,6 +331,7 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 | `[listing_images]` | Listing image size and how much of 01 and 02 the frame fills |
 | `[frames]` | Frame colours, 12 mm moulding, 22 mm depth, mount (0 = none) |
 | `[rooms]` | Frame size shown in rooms (A2), the room upscale model, typical furniture widths |
+| `[openai_paint]` | Painting your photos with OpenAI: model, quality, versions per photo, the prompt, prices, VAT, the monthly budget |
 | `[comfyui]` | Where ComfyUI is installed, the room model and its generation settings |
 | `[listing]` | Listing rules: title and tag limits, required wording, banned words, the approved AI disclosure |
 | `[listing_text]` | Writing listing text with Claude: on or off, the model (`sonnet`), how many tries to pass the check |

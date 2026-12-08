@@ -12,6 +12,8 @@ sources/photos/**/*.jpg
 sources/photos/**/*.jpeg
 sources/photos/**/*.webp
 sources/photos/**/*.jfif
+# style reference for OpenAI painting: a copy of 001's painting, recreated automatically
+assets/style/*.png
 photos/*
 !photos/.gitkeep
 

@@ -205,7 +205,7 @@ function renderJob() {
   wasRunning = j.running;
 }
 async function paintPhotos() {
-  try { await post("/api/paint-photos"); toast(`Painting started: about 3 minutes a photo (4 versions each)`); load(); }
+  try { await post("/api/paint-photos"); toast(`Painting started with OpenAI: about 1-2 minutes a photo (paid; the log below shows the cost)`); load(); }
   catch (e) { toast(e.message, true); }
 }
 async function processInbox() {

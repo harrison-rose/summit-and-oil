@@ -154,6 +154,35 @@ photo_style = "detailed"   # style for paintings from your photos (photos\ folde
 house_style = "classic"    # chosen from the style sheet
 negative = "(signature:1.4), (text:1.3), (watermark:1.3), handwriting, letters, initials, artist name, logo, photo, photograph, photorealistic, 3d render, cgi, digital art, airbrushed, smooth plastic, frame, border, people, person, animals, buildings, cars, road, power lines, lowres, blurry, jpeg artifacts, oversaturated, neon, hdr"
 
+# Paintings from photos (generate_paintings.py --photos): OpenAI's image edit API, with 001 as the style
+# reference. The key comes from the OPENAI_API_KEY environment variable only (see README).
+# --local paints photos with ComfyUI instead (the [paintings] settings above).
+[openai_paint]
+model = "gpt-image-2.6-sunburst"   # OpenAI: Sunburst "where editing precision matters most" (docs, Dec 2026)
+quality = "medium"                 # low | medium | high (higher costs more)
+n = 4                              # versions per photo, made in one call (input images are paid once)
+sizes = { landscape = "1536x1024", portrait = "1024x1536" }   # follows the photo's orientation
+input_fidelity = ""                # "" = not sent (the docs don't list it for gpt-image-2.x); "high" for gpt-image-1.5
+reference = "assets/style/alpine-valley-reference.png"
+reference_from = "designs/001-alpine-valley/source/original.png"   # copied to `reference` if that is missing
+max_photo_px = 2048                # photos are shrunk to this long side before upload
+# Cost: OpenAI's prices per 1M tokens (USD, standard rates for Sunburst / Flare / gpt-image-2),
+# converted to pounds and VAT added, so the log matches your bill.
+text_in_usd_per_m = 5.0
+image_in_usd_per_m = 8.0
+image_out_usd_per_m = 30.0
+usd_to_gbp = 0.79
+vat_multiplier = 1.2
+monthly_budget_gbp = 15.0          # a run stops before a call that would take this month's total over this
+est_gbp_per_image = 0.06           # used for the budget check only until the cost log has real calls
+prompt = """Image 1 is a landscape photograph. Image 2 is a finished oil painting, given only as a style reference.
+Repaint image 1 as an oil painting in the style of image 2.
+Keep image 1's exact composition, viewpoint and horizon, and all its landmarks: the same mountains, ridgelines, valleys, trees, rocks, water and buildings in the same places, shapes and proportions. Do not copy anything from image 2's scene, only its way of painting.
+Style, as in image 2: thick impasto brushstrokes in the foreground, softer and hazier paint in the distance, a calm painted sky, warm late-afternoon light, crisp confident edges, deep darks and bright highlights.
+Remove pylons, power lines, roads, cars, people and signs, and paint natural landscape where they were.
+No text, signature, initials, watermark, frame or border: the painting fills the whole image, edge to edge.
+No overall yellow, orange or sepia cast: keep true blues, whites and greens."""
+
 [paintings.styles]
 detailed = "detailed realistic oil painting on canvas, fine short impasto brushstrokes, visible paint texture, true-to-life natural colours, soft warm sunlight, crisp detail in trees, rocks and snow, classical fine art landscape painting"
 classic = "traditional oil painting on canvas, rich impasto brushstrokes, visible palette-knife texture, warm golden light, deep natural colours, painterly detail, fine art landscape painting"

@@ -3,12 +3,12 @@
 ## Context
 The Etsy print shop needs a pipeline that can produce lots of listings with as little manual work as possible. The long-run flow is:
 
-1. The painting generator turns landscape photos (your own or public domain / CC0) and written theme prompts into oil-style painting candidates, on your own PC.
+1. The painting generator turns landscape photos (your own or public domain / CC0) into oil-style painting candidates with OpenAI's image edit API, and written theme prompts into candidates on your own PC.
 2. **You pick the keepers** on a review page. They go into `inbox/`.
 3. One command processes the inbox: upscaled sources, PrintShrimp print files, 9 Etsy listing images that show the painting exactly, and the listing text.
 4. **You approve each finished listing** on the review page, and it is sent to Etsy (as a draft at first).
 
-Everything is tracked in a master `designs/` folder and `designs/index.csv`. You can still drop a painting into `inbox/` by hand at any time; the inbox is the meeting point between the generator and the rest of the pipeline. No paid image APIs are used: all image generation runs locally. Etsy's own API is free to use (normal Etsy listing fees still apply).
+Everything is tracked in a master `designs/` folder and `designs/index.csv`. You can still drop a painting into `inbox/` by hand at any time; the inbox is the meeting point between the generator and the rest of the pipeline. One paid image API is used: OpenAI's, for painting photos, with every call's cost logged and a monthly budget. Rooms, theme paintings and changes to a painting are generated locally. Etsy's own API is free to use (normal Etsy listing fees still apply).
 
 **Your PC**
 - Python 3.12 is installed, and the project uses `.venv`.
@@ -22,7 +22,8 @@ Everything is tracked in a master `designs/` folder and `designs/index.csv`. You
 - Frames match PrintShrimp's pine frames: 10–14 mm moulding and 20–25 mm deep. All code-drawn frames use 12 mm moulding (`moulding_mm = 12`), with a depth shadow based on about 22 mm.
 - No mount, so the print runs edge to edge. A single `mount_mm = 0` setting in config changes this later.
 - The painting is never stretched or recoloured in any image.
-- Image generation (rooms and paintings) runs locally with ComfyUI. Models must allow commercial use of their output; each model's licence is checked before it is used.
+- Photos are painted with OpenAI's image edit API, because the local ComfyUI version changed the scene, left a yellow haze and was glitchy on 8 GB. Rooms, theme paintings and changes run locally with ComfyUI, and `--local` still paints photos there. Models must allow commercial use of their output; each model's licence or terms are checked before it is used.
+- The OpenAI key is read from the `OPENAI_API_KEY` environment variable only, set in Windows' "Edit environment variables for your account" window. It is never written into code, config or git.
 - Painting sources are a mix: your own photos, public domain / CC0 photos, and prompt-only paintings. The source of every design is recorded, so you can always show where it came from.
 - A person always picks the painting keepers and approves listings. Nothing goes from generator to Etsy unseen. This keeps quality up, keeps the AI disclosure honest, and keeps the shop inside Etsy's rules on AI-assisted, mass-produced items.
 - Etsy publishing starts as **drafts** until you trust it enough for Approve to publish straight away.
@@ -35,7 +36,7 @@ summit-and-oil/
   .env                  Etsy API keys (never committed)
   config.toml           Upscayl path and model, prices, brand colours, frame sizes,
                         Etsy image size, ComfyUI address, generation settings
-  requirements.txt      pillow, numpy, opencv-python (+ later: requests)
+  requirements.txt      pillow, numpy, opencv-python, openai
   process.py            ONE command: processes everything in inbox/
   status.py             python status.py 001 listed | printshrimp
   check_listing.py      validates listing.md
@@ -52,11 +53,14 @@ summit-and-oil/
     brand.py            fonts, colours, logo (single-line mountains + ochre sun)
     index.py            designs/index.csv read/write
     comfy.py            ComfyUI local HTTP client (queue workflow, fetch images)
+    openai_paint.py     OpenAI image edit: photo + style reference -> paintings, cost log, budget
     etsy.py             Etsy Open API v3: draft listing, images, inventory
   tools/mark_room.py    helper: drag where the frame hangs, add tags, saved to rooms.json
   workflows/            ComfyUI workflow JSON files (rooms, paintings)
   assets/
     fonts/              Cormorant Garamond + Inter (OFL, plus OFL.txt)
+    style/              alpine-valley-reference.png: 001's painting, the style reference
+                        for OpenAI (gitignored; copied from designs/001 when missing)
     rooms/              room images (gitignored), originals/, candidates/ (gitignored),
                         rooms.json and room-prompts.toml (committed)
   sources/
@@ -70,6 +74,7 @@ summit-and-oil/
   designs/
     index.csv
     _candidates/        painting candidates waiting for you to pick
+    _costs/openai.csv   every OpenAI call: tokens, cost in £ with VAT, month-to-date total
     001-alpine-valley/
       source/  original.png, upscaled-4x.png, provenance.json
       print-files/  A4.jpg A3.jpg A2.jpg
@@ -136,13 +141,28 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 **9. Etsy publishing.** `pipeline/etsy.py` uses the Etsy Open API v3 (checked against Etsy's published OpenAPI spec, December 2026), with Python's standard library only. You register an app once: the seller app (your own shop only, approved within minutes) or a personal app; its Callback URL is `http://localhost:3003/oauth/redirect`. The keystring and shared secret live in `.env`; every request sends `x-api-key: keystring:shared_secret`. `etsy_setup.py` signs in through OAuth 2 with PKCE (scopes `listings_r listings_w shops_r`; the browser comes back to a one-off local page), saves the tokens in `.etsy-tokens.json` (access 1 hour, refresh 90 days, renewed automatically) and finds the shop, its delivery profile, processing profile (made to order preferred), production partner (PrintShrimp preferred), return policy and the Art & Collectibles > Prints > Digital Prints category, saving their ids in `config.toml [etsy.shop]`. It changes nothing on Etsy. Approve on the review page then runs `send_to_etsy.py NNN`: createDraftListing (title, description, tags, who_made `i_did`, when_made `made_to_order`, physical, the profiles, PrintShrimp as production partner, the lowest price), the 9 images uploaded with rank 1–9 and alt text, and updateListingInventory with 12 products: custom variations Size (513: "A4 - 21 x 29.7 cm" ... Etsy doesn't allow brackets) × Frame (514: Unframed, Black, White, Oak frame), priced from `config.toml [prices_gbp]` with price_on_property on both. Prices are used here only, never in the description text. Progress is kept in `designs/NNN/etsy.json`, so a send that stops part-way carries on instead of making a second listing. `publish = true` in `[etsy]` makes it publish straight away. The listing ID and URL (the draft editor link, or the live listing) are written to `index.csv` with status `draft` or `listed`.
 
 **10. Painting generator.** `python generate_paintings.py` makes candidates into `designs/_candidates/<batch>/`:
-- **From a photo** (the main way): you drop your own photos into `photos/`, or the review page's **Paint photos** button runs it. Each is repainted in the `detailed` photo style, modelled on 001:
-  - a Canny-edge ControlNet keeps the composition;
-  - painting starts from the photo itself (partial denoise), so its colours carry through;
-  - the orientation follows the photo;
-  - Claude (`claude -p`) describes the photo once into its `.json` (season, light, colours), for the prompt.
+- **From a photo** (the main way): you drop your own photos into `photos/`, or the review page's **Paint photos** button runs it. `pipeline/openai_paint.py` sends each photo to OpenAI's image edit endpoint (`[openai_paint]`).
+  - **Model:** `gpt-image-2.6-sunburst`, which OpenAI's docs (December 2026) recommend "where editing precision matters most". `gpt-image-1` was shut down in October 2026.
+  - **Two input images:** the photo (upright from EXIF, shrunk to 2048 px) and `assets/style/alpine-valley-reference.png` (001's painting).
+  - **The prompt:**
+    - keep image 1's exact composition and landmarks, and take only the style of image 2;
+    - impasto foreground, softer hazy distance, calm painted sky, warm late-afternoon light, crisp edges, deep darks and bright highlights;
+    - remove pylons, roads, cars, people and signs;
+    - no text, signature, frame or border, and no yellow cast.
+  - **Size and settings:** 1536×1024, or 1024×1536 for a portrait photo. Medium quality, and 4 versions in one call, so the input images are paid once.
+  - **Batches:** one candidate batch per photo, named after it. `--limit N` paints only the first N photos, and `--count` sets the number of versions.
+  - **Text check:** Claude checks each version, and versions with writing are rejected (the repair needs ComfyUI). Blurry ones are rejected too. A version close to an existing design is kept with a `similar_to` note.
+  - **Cost:**
+    - Each call's `usage` tokens are priced at the per-1M rates in config ($5 text in, $8 image in, $30 image out), × `usd_to_gbp` × `vat_multiplier` (1.2).
+    - The result is logged in `designs/_costs/openai.csv` with the month-to-date total.
+    - Before a call, n × the average actual cost per image in the log (or `est_gbp_per_image` before any data exists) is checked against `monthly_budget_gbp` (£15), and the run stops if it would go over.
+  - **Provenance:** the photo file, ownership (own / licensed plus licence), the model, quality, size, prompt, cost, date and the optional `location` from the photo's `.json`.
+  - **`--local`** paints with ComfyUI instead:
+    - the `detailed` photo style, with a Canny-edge ControlNet keeping the composition;
+    - a partial denoise from the photo itself;
+    - a Claude description of the photo for the prompt.
 
-  Painted photos move to `photos/done/`. Free photos go in `sources/photos/cc0/` with a sidecar `.json` giving URL, author and licence, or they are skipped.
+  Painted photos move to `photos/done/`. Free or licensed photos go in `sources/photos/cc0/` with a sidecar `.json` giving URL, author and licence, or they are skipped.
 - **From a theme** in `sources/themes.toml` (e.g. Alps, Lake District, Scottish Highlands, seasons), with no photo.
 - It generates about 1216×832 (close to the A ratio), then a second hi-res pass to about 1800 px on the long side (enlarged in pixels and repainted at denoise 0.35; enlarging in latent space smeared the brushwork into streaks), so the 4× upscale gives well over 200 DPI at A2.
 - It makes 10–20 versions per scene and drops weak ones automatically: blurry (low Laplacian variance in the sharper parts of the picture, so misty scenes pass), near-duplicates of each other or of existing designs (perceptual hash), and, for free CC0 photos only, ones too close to the source photo.
@@ -183,6 +203,7 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 11. **Done.** `review.py` and `pipeline/review_page.html`: both queues, live checking, Approve / Reject / Rewrite, Process inbox, the `rejected` status. Tested with a sample painting batch until the generator exists.
 12. **Done.** `pipeline/etsy.py`, `etsy_setup.py`, `send_to_etsy.py`, Approve sending from the review page, Etsy's API-terms notice. Tested against a stand-in Etsy server, then for real: shop connected and 001-alpine-valley sent as a draft.
 13. **Done.** `generate_paintings.py` (themes, photos, style sheet, quality filters, provenance), `sources/themes.toml`, SDXL 1.0 base + xinsir Canny ControlNet, approved disclosures. You chose the classic house style. Tested: style sheet, a theme batch and a photo batch; your first real Alps batch gave 002–008, all with 9 images, 3 print files and a passing listing with the written-description disclosure.
+14. **Built, awaiting the first real call.** Photos painted with OpenAI (`pipeline/openai_paint.py`, `[openai_paint]`), the cost log and budget, provenance, `--local`, `--limit`. Tested offline with a stand-in API: orientation, cost maths, budget stop and provenance.
 
 Rooms can still be made by hand with Gemini (free) or any image tool, using `docs/room-prompts.md`, and marked with `mark_room.py`.
 
@@ -198,3 +219,10 @@ Rooms can still be made by hand with Gemini (free) or any image tool, using `doc
 - Step 11: on a scratch copy, Keep moves a painting and its provenance into the inbox, Finish batch deletes the rest, Approve is refused while the check fails and sets `approved` once it passes, Reject records the reason, and requests without the token or with paths outside the folders are refused.
 - Step 12: Approve creates an Etsy draft with all 9 images in order, correct tags, variations and prices; the ID lands in `index.csv`.
 - Step 13: a batch from one photo and one theme produces candidates with provenance, duplicates are filtered out, and the listing uses the matching disclosure.
+- Step 14: painting `photos/done/mountain-valley.png` (the photo behind 011) checks the following.
+  - 4 candidates at 1536×1024 keep the photo's composition, and you compare them with 011.
+  - A row appears in `openai.csv`.
+  - A budget of £0.01 stops the run before any call.
+  - Provenance has the photo, ownership, model and date.
+  - `--local` still runs ComfyUI.
+  - The report gives the actual cost per image and the projected month for 60 photos × 4.

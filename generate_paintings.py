@@ -1,10 +1,13 @@
-"""Generate oil-painting candidates on this PC (ComfyUI), for you to pick on the review page.
+"""Generate oil-painting candidates (photos: OpenAI; themes and changes: ComfyUI on this PC), for you to pick on the review page.
 
     python generate_paintings.py --list                      themes, styles and photos
     python generate_paintings.py --theme alps --count 12     paintings from a theme's written scenes
-    python generate_paintings.py --photos                    paint every photo in photos\\ (4 each)
-    python generate_paintings.py --photo photos\\ben-nevis.jpg --count 6
+    python generate_paintings.py --photos                    paint every photo in photos\\ with OpenAI
+                                                             ([openai_paint] n versions each, costs money)
+    python generate_paintings.py --photos --limit 3          ... only the first 3 photos
+    python generate_paintings.py --photo photos\\ben-nevis.jpg --count 2
                                                              paintings from one photo
+    python generate_paintings.py --photos --local            paint photos with ComfyUI on this PC instead
     python generate_paintings.py --style-sheet               the same scenes in every style, to choose the house style
     python generate_paintings.py --set-style classic         save the house style in config.toml
 
@@ -15,11 +18,15 @@ good ones). Weak candidates are dropped into the batch's rejected\\ folder: blur
 of each other or of existing designs, and (from free CC0 photos) too close to the source photo.
 Every candidate has a provenance .json: source, licence, prompt, model, seed and settings.
 
-Photos are reference images: drop your own into photos\\. Each is painted in the photo style
-(config.toml [paintings] photo_style), keeping its composition and colours; Claude describes each
-photo once (saved in a .json next to it) so the painting keeps its season and light. Painted
-photos move to photos\\done\\. Free (CC0) photos go in sources\\photos\\cc0\\, each with a .json
-giving "url", "author" and "licence" (photos without one are skipped).
+Photos are reference images: drop your own into photos\\. Each is repainted by OpenAI's image edit
+API in the style of 001 (assets\\style\\alpine-valley-reference.png), keeping its composition and
+landmarks (config.toml [openai_paint]). The key comes from the OPENAI_API_KEY environment variable;
+every call's cost is logged in designs\\_costs\\openai.csv and a run stops before passing the monthly
+budget. With --local, photos are painted by ComfyUI in the photo style ([paintings] photo_style)
+instead, and Claude describes each photo once for the prompt. Painted photos move to photos\\done\\.
+Add "location" to a photo's .json if you want the listing allowed to name the place.
+Free or licensed photos go in sources\\photos\\cc0\\, each with a .json giving "url", "author" and
+"licence" (photos without one are skipped).
 """
 from __future__ import annotations
 
@@ -375,6 +382,94 @@ def photo_jobs(photos: list[tuple[Path, str, dict]], count: int, cfg: dict) -> l
     return jobs
 
 
+# ---------- photos painted with OpenAI ----------
+
+def find_writing_flag(img: Image.Image, cfg: dict) -> str:
+    """Claude's text check, report only (the repair needs ComfyUI): a note if writing was found."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="_tmp-clean-", dir=IX.DESIGNS_DIR) as tmp:
+        boxes = find_writing(img, Path(tmp), cfg)
+    if boxes is None:
+        return "text check could not run"
+    return f"writing found in {len(boxes)} patch(es)" if boxes else ""
+
+
+def rel(p: Path) -> Path:
+    return p.relative_to(ROOT) if p.is_relative_to(ROOT) else p
+
+
+def generate_openai(photos: list[tuple[Path, str, dict]], cfg: dict, n: int | None, keep_photos: bool) -> int:
+    """Paint each photo with OpenAI (n versions in one call), one candidate batch per photo.
+    Stops at the first photo that would pass the monthly budget; painted photos move to done\\."""
+    from pipeline.openai_paint import BudgetError, OpenAIPaintError, costs_path, paint
+    oc = cfg["openai_paint"]
+    n = n or oc["n"]
+    seen = existing_hashes()
+    total_cost, made = 0.0, 0
+    print(f"Painting {len(photos)} photo{'s' if len(photos) != 1 else ''} with OpenAI {oc['model']} "
+          f"({oc['quality']} quality, {n} versions each)")
+    for photo, stype, info in photos:
+        name = slug(info.get("name") or photo.stem)
+        t = time.time()
+        try:
+            res = paint(photo, cfg, n)
+        except BudgetError as e:
+            print(f"\n{e}")
+            return 1
+        except OpenAIPaintError as e:
+            print(f"  {photo.name}: FAILED: {e}")
+            return 1
+        batch = make_batch(name)
+        each = res.cost_gbp / max(len(res.images), 1)
+        total_cost += res.cost_gbp
+        print(f"  {photo.name}: {len(res.images)} versions at {res.size} in {time.time() - t:.0f} s, "
+              f"£{res.cost_gbp:.2f} (£{each:.3f} each) -> {rel(batch)}")
+        for i, img in enumerate(res.images, 1):
+            stem = f"{i:02d}"
+            note = find_writing_flag(img, cfg) if cfg["paintings"]["text_check"] else ""
+            h = dhash(img)
+            verdict = ("writing on the painting (" + note + ")") if note.startswith("writing") else ""
+            sharp = sharpness(img)
+            if not verdict and sharp < cfg["paintings"]["min_sharpness"]:
+                verdict = f"blurry (sharpness {sharp:.0f} < {cfg['paintings']['min_sharpness']})"
+            similar = next((nm for nm, other in seen if distance(h, other) < cfg["paintings"]["duplicate_distance"]), "")
+            provenance = {
+                "name": name, "source_type": stype, "generator": "openai",
+                "photo": photo.name,                                    # the original photo file
+                "photo_path": str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else str(photo),
+                "ownership": "own" if stype == "own_photo" else "licensed",
+                "photo_licence": {k: info[k] for k in ("url", "author", "licence") if info.get(k)} or None,
+                "location": info.get("location") or None,              # only if you recorded it in the photo's .json
+                "model": oc["model"], "quality": oc["quality"], "size": res.size, "n": len(res.images),
+                "style_reference": oc["reference"], "prompt": oc["prompt"],
+                "cost_gbp": round(each, 4),
+                "created": datetime.now().isoformat(timespec="seconds"),
+                "text_check": note or None,
+            }
+            if similar:
+                provenance["similar_to"] = similar      # a note only: e.g. a photo painted before
+            folder = batch / "rejected" if verdict else batch
+            if verdict:
+                provenance["rejected"] = verdict
+            else:
+                made += 1
+            img.save(folder / f"{stem}.png")
+            (folder / f"{stem}.json").write_text(json.dumps(provenance, indent=2), encoding="utf-8")
+            print(f"    {stem}" + (f"  (looks like {similar})" if similar else "")
+                  + (f"  ({note})" if note and not verdict else "") + (f"  DROPPED: {verdict}" if verdict else ""))
+        if not any((batch / "rejected").iterdir()):
+            (batch / "rejected").rmdir()
+        if not keep_photos:
+            move_done([(photo, stype, info)])
+    from pipeline.openai_paint import month_total, read_costs
+    print(f"\n{made} candidates. This run cost £{total_cost:.2f}; this month so far £{month_total(read_costs()):.2f} "
+          f"of £{oc['monthly_budget_gbp']:.2f} (log: {rel(costs_path())}).")
+    if not keep_photos:
+        print("Painted photos moved to their done\\ folder.")
+    print("Pick the keepers on the review page:\n  .venv\\Scripts\\python review.py      (Paintings tab)")
+    return 0
+
+
 # ---------- changing a painting ----------
 
 REVISE_PROMPT = """An oil painting was made with this image-generation prompt.
@@ -562,7 +657,10 @@ def main() -> int:
     src.add_argument("--list", action="store_true", help="list themes, styles and photos")
     src.add_argument("--revise", metavar="PAINTING", help="change a painting: a design number or a candidate image")
     src.add_argument("--clean", metavar="BATCH", help="paint out writing (fake signatures) in a batch or one painting")
-    ap.add_argument("--count", type=int, help="paintings per theme (default 8) or per photo (default 4)")
+    ap.add_argument("--count", type=int, help="paintings per theme (default 8) or per photo "
+                    "(default: [openai_paint] n, or 4 with --local)")
+    ap.add_argument("--local", action="store_true", help="paint photos with ComfyUI on this PC instead of OpenAI")
+    ap.add_argument("--limit", type=int, help="with --photos: paint only the first N photos")
     ap.add_argument("--keep-photos", action="store_true", help="leave painted photos where they are")
     ap.add_argument("--change", help='with --revise: the change in plain words, e.g. "warmer evening light"')
     ap.add_argument("--strength", default="medium", help="with --revise: how much to change: small, medium (default) or big")
@@ -630,6 +728,10 @@ def main() -> int:
                 if not photos:
                     print("No photos to paint: drop your photos into the photos\\ folder.")
                     return 1
+                if args.limit:
+                    photos = photos[:args.limit]
+            if not args.local:
+                return generate_openai(photos, cfg, args.count, args.keep_photos)
             label = slug(photos[0][0].stem) if len(photos) == 1 else "photos"
             generate(photo_jobs(photos, args.count or 4, cfg), label, cfg, args.portrait,
                      args.style or cfg["paintings"]["photo_style"], args.seed)
