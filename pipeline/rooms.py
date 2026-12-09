@@ -52,6 +52,8 @@ class Room:
     landscape: Placement | None = None
     portrait: Placement | None = None
     furniture: list[int] | None = None     # [x0, x1, top] of the furniture below the wall, room pixels
+    reviewed: bool = False         # you accepted it on the review page's Rooms tab
+    comment: str = ""              # what you want changed (review page); Claude works through these
 
     @property
     def path(self) -> Path:
@@ -76,13 +78,38 @@ def load_rooms(path: Path = ROOMS_JSON) -> list[Room]:
     return rooms
 
 
-def save_room(room: Room, path: Path = ROOMS_JSON) -> None:
-    """Add the room, replacing any existing room with the same id."""
-    rooms = [r for r in load_rooms(path) if r.id != room.id] + [room]
-    rooms.sort(key=lambda r: r.id)
+def save_rooms(rooms: list[Room], path: Path = ROOMS_JSON) -> None:
+    rooms = sorted(rooms, key=lambda r: r.id)
     data = {"rooms": [asdict(r) for r in rooms]}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def save_room(room: Room, path: Path = ROOMS_JSON) -> None:
+    """Add the room, replacing any existing room with the same id."""
+    save_rooms([r for r in load_rooms(path) if r.id != room.id] + [room], path)
+
+
+def get_room(room_id: str, path: Path = ROOMS_JSON) -> Room:
+    room = next((r for r in load_rooms(path) if r.id == room_id), None)
+    if room is None:
+        raise KeyError(f"no room {room_id}")
+    return room
+
+
+def remove_room(room_id: str, path: Path = ROOMS_JSON) -> Room:
+    """Take the room out of rooms.json (the image files are left to the caller). Returns it."""
+    room = get_room(room_id, path)
+    save_rooms([r for r in load_rooms(path) if r.id != room_id], path)
+    return room
+
+
+def set_placement(room_id: str, orientation: str, placement: Placement, path: Path = ROOMS_JSON) -> Room:
+    """Replace one orientation's placement (an A-ratio box in room pixels)."""
+    room = get_room(room_id, path)
+    setattr(room, orientation, placement)
+    save_room(room, path)
+    return room
 
 
 MIN_SIZE = (2800, 2100)   # listing image size: smaller rooms are upscaled

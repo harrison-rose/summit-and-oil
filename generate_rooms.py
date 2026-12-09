@@ -124,7 +124,7 @@ def next_room_id(recipe_id: str) -> str:
     return f"{recipe_id}-{n:02d}"
 
 
-def accept(batch_name: str, numbers: list[int], cfg: dict) -> int:
+def accept(batch_name: str, numbers: list[int], cfg: dict, reviewed: bool = False) -> int:
     batch = CANDIDATES / batch_name
     if not (batch / "batch.json").exists():
         print(f"No batch {batch_name} in {CANDIDATES.relative_to(ROOT)}")
@@ -162,7 +162,8 @@ def accept(batch_name: str, numbers: list[int], cfg: dict) -> int:
             continue
         R.save_room(R.Room(id=room_id, file=room_path.name, type=recipe["type"], tags=list(recipe["tags"]),
                            palette=R.palette(img, cfg["rooms"]["palette_colours"], R.frame_box(p, cfg)),
-                           landscape=p, portrait=portrait_spot(img, recipe, cfg), furniture=furniture))
+                           landscape=p, portrait=portrait_spot(img, recipe, cfg), furniture=furniture,
+                           reviewed=reviewed))
         accepted[str(n)] = room_id
         (batch / "batch.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
         has_portrait = R.load_rooms() and next(r for r in R.load_rooms() if r.id == room_id).portrait
@@ -178,6 +179,7 @@ def main() -> int:
     ap.add_argument("--count", type=int, default=6)
     ap.add_argument("--seed", type=int, help="first seed (default: random)")
     ap.add_argument("--list", action="store_true", help="list the recipes")
+    ap.add_argument("--reviewed", action="store_true", help="with --accept: mark them reviewed (the review page uses this)")
     ap.add_argument("--accept", nargs=2, metavar=("BATCH", "NUMBERS"), help="e.g. --accept living-sage-20261202-1405 2,5")
     args = ap.parse_args()
     cfg = load_config()
@@ -192,7 +194,7 @@ def main() -> int:
     try:
         if args.accept:
             numbers = [int(v) for v in re.split(r"[,\s]+", args.accept[1]) if v]
-            return accept(args.accept[0], numbers, cfg)
+            return accept(args.accept[0], numbers, cfg, reviewed=args.reviewed)
         print(f"Generating {args.count} '{args.recipe}' rooms ...")
         generate(args.recipe, args.count, args.seed, cfg)
         return 0

@@ -3,11 +3,13 @@
     python review.py              start the page and open it in your browser
     python review.py --no-open    start it without opening a browser
 
-Two queues:
-  Paintings  candidates in designs/_candidates/<batch>/ (from the painting generator). Keep moves
-             a painting and its provenance into inbox/; Finish batch deletes the ones not kept.
-  Listings   designs with status 'processed': the 9 images, title, tags and description. Edit and
-             save the text (checked as you type), rewrite it with Claude, Approve or Reject.
+Three tabs, each split into TO REVIEW and ACCEPTED:
+  Rooms      room images for the listing photos: accept, decline, drag the frame to fix it, or leave
+             a comment for Claude. Candidates from generate_rooms.py show here too.
+  Paintings  candidates in designs/_candidates/<batch>/. Keep moves a painting into inbox/ (ACCEPTED).
+  Listings   designs with status 'processed' (TO REVIEW) and approved / on Etsy (ACCEPTED): images,
+             title, tags and description. Edit the text (checked as you type), rewrite it, Approve.
+Declining anything sends it to the Windows Recycle Bin (restore a mis-click from there).
 
 The page only listens on this PC (127.0.0.1). Stop it with Ctrl+C.
 """
@@ -32,7 +34,10 @@ from urllib.parse import unquote, urlparse
 from pipeline import ROOT, load_config
 from pipeline import index as IX
 from pipeline.etsy import is_ready as etsy_ready
+from pipeline import room_review as RR
+from pipeline import rooms as ROOMS
 from pipeline.listing_text import check, format_listing, location_for, parse, source_type_for
+from pipeline.trash import recycle
 
 PAGE = ROOT / "pipeline" / "review_page.html"
 DESIGNS = IX.DESIGNS_DIR
@@ -142,12 +147,10 @@ def candidate_batches() -> list[dict]:
     return batches
 
 
-def state(cfg: dict, show_all: bool) -> dict:
+def state(cfg: dict) -> dict:
     rows = IX.read_rows(DESIGNS)
     listings = []
     for row in rows:
-        if not show_all and row["status"] != "processed":
-            continue
         design = IX.find_design(row["number"], DESIGNS)
         if design is not None:
             listings.append(listing_state(design, row, cfg))
@@ -155,6 +158,7 @@ def state(cfg: dict, show_all: bool) -> dict:
     inbox = sorted(p.name for p in INBOX.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
     photos = sorted(p.name for p in PHOTOS.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
     return {"listings": listings, "batches": candidate_batches(), "counts": counts, "inbox": inbox, "photos": photos,
+            "rooms": RR.rooms_state(cfg),
             "job": JOB.state(), "rules": {k: cfg["listing"][k] for k in ("title_max", "tag_count", "tag_max")}}
 
 
@@ -189,10 +193,31 @@ def keep_candidate(batch_name: str, cand_id: str) -> str:
 
 
 def finish_batch(batch_name: str) -> int:
+    """Decline the rest of a painting batch: the whole folder goes to the Recycle Bin."""
     batch = safe_child(DESIGNS / "_candidates", batch_name)
     left = sum(1 for p in batch.iterdir() if p.suffix.lower() in IMAGE_EXTS)
-    shutil.rmtree(batch)
+    recycle(batch)
     return left
+
+
+def decline_painting(batch_name: str, cand_id: str) -> None:
+    batch = safe_child(DESIGNS / "_candidates", batch_name)
+    img = safe_child(batch, cand_id)
+    if not img.exists():
+        raise ValueError("that painting is no longer there")
+    recycle(img, img.with_suffix(".json"))
+
+
+def decline_listing(number: str) -> str:
+    """The design folder to the Recycle Bin and its index.csv row removed. Returns its old status."""
+    row = next((r for r in IX.read_rows(DESIGNS) if r["number"] == f"{int(number):03d}"), None)
+    design = IX.find_design(number, DESIGNS)
+    if row is None and design is None:
+        raise ValueError(f"no design {number}")
+    if design is not None:
+        recycle(design)
+    IX.delete_row(number, DESIGNS)
+    return row["status"] if row else ""
 
 
 def save_listing(number: str, data: dict, cfg: dict) -> list[str]:
@@ -241,9 +266,10 @@ class Handler(BaseHTTPRequestHandler):
             html = PAGE.read_text(encoding="utf-8").replace("{{TOKEN}}", TOKEN)
             return self.send(200, html.encode(), "text/html; charset=utf-8")
         if path == "/api/state":
-            return self.send_json(state(load_config(), "all=1" in (url.query or "")))
-        if path.startswith("/file/") or path.startswith("/font/"):
-            base = DESIGNS if path.startswith("/file/") else ROOT / "assets" / "fonts"
+            return self.send_json(state(load_config()))
+        if path.startswith(("/file/", "/font/", "/rooms/", "/inbox/")):
+            base = {"file": DESIGNS, "font": ROOT / "assets" / "fonts", "rooms": ROOMS.ROOMS_DIR,
+                    "inbox": INBOX}[path.split("/")[1]]
             try:
                 f = safe_child(base, path.split("/", 2)[2])
             except ValueError:
@@ -265,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = load_config()
         path = urlparse(self.path).path
         try:
-            m = re.fullmatch(r"/api/listing/(\d+)/(save|check|approve|reject|reopen|rewrite)", path)
+            m = re.fullmatch(r"/api/listing/(\d+)/(save|check|approve|decline|reopen|rewrite)", path)
             if m:
                 number, action = m.groups()
                 if action == "check":
@@ -290,13 +316,8 @@ class Handler(BaseHTTPRequestHandler):
                     how = JOB.start(f"Sending design {number} to Etsy", ["send_to_etsy.py", number])
                     return self.send_json({"ok": True, "etsy": "Queued: sends to Etsy after the current job"
                                            if how == "queued" else "Sending to Etsy ..."})
-                if action == "reject":
-                    row = IX.update_row(number, DESIGNS, status="rejected")
-                    reason = " ".join((data.get("reason") or "").split())
-                    if reason:
-                        notes = "; ".join(n for n in (row["notes"], f"rejected: {reason}") if n)
-                        IX.update_row(number, DESIGNS, notes=notes)
-                    return self.send_json({"ok": True})
+                if action == "decline":
+                    return self.send_json({"ok": True, "status": decline_listing(number)})
                 if action == "reopen":
                     IX.update_row(number, DESIGNS, status="processed")
                     return self.send_json({"ok": True})
@@ -333,6 +354,41 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/process":
                 JOB.start("Processing the inbox", ["process.py"]); ok = True
                 return self.send_json({"ok": ok, "error": None})
+            if path == "/api/candidate/decline":
+                decline_painting(data["batch"], data["id"])
+                return self.send_json({"ok": True})
+            m = re.fullmatch(r"/api/room/(accept|unaccept|decline|placement|comment|redo)", path)
+            if m:
+                action = m.group(1)
+                if action == "redo":
+                    numbers = [f"{int(n):03d}" for n in data.get("numbers", [])]
+                    for n in numbers:
+                        JOB.start(f"Rebuilding design {n} with its rooms", ["process.py", "--redo", n])
+                    return self.send_json({"ok": True, "count": len(numbers)})
+                if data.get("batch"):                       # a candidate, not yet in the library
+                    batch, n = str(data["batch"]), int(data["n"])
+                    if action == "accept":
+                        how = JOB.start(f"Adding room {batch} #{n}", ["generate_rooms.py", "--accept", batch, str(n), "--reviewed"])
+                        return self.send_json({"ok": True, "queued": how == "queued"})
+                    if action == "decline":
+                        RR.decline_candidate(batch, n)
+                        return self.send_json({"ok": True})
+                    raise ValueError("accept or decline a candidate first")
+                room_id = str(data.get("id") or "")
+                if action == "accept":
+                    RR.accept_library_room(room_id)
+                    return self.send_json({"ok": True})
+                if action == "unaccept":
+                    RR.unaccept_library_room(room_id)
+                    return self.send_json({"ok": True})
+                if action == "decline":
+                    return self.send_json({"ok": True, "used_by": RR.decline_library_room(room_id)})
+                if action == "placement":
+                    checks = RR.set_placement(room_id, data.get("orientation", ""), data["x"], data["y"], data["w"], cfg)
+                    return self.send_json({"ok": True, "checks": checks, "used_by": RR.designs_using(room_id)})
+                if action == "comment":
+                    RR.set_comment(room_id, data.get("comment", ""))
+                    return self.send_json({"ok": True})
             if path == "/api/candidate/keep":
                 return self.send_json({"ok": True, "inbox": keep_candidate(data["batch"], data["id"])})
             if path == "/api/batch/finish":

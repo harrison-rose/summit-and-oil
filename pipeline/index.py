@@ -67,6 +67,17 @@ def add_row(designs_dir: Path = DESIGNS_DIR, **values) -> dict:
     return row
 
 
+def delete_row(number: str | int, designs_dir: Path = DESIGNS_DIR) -> bool:
+    """Remove a design's row. Its number is never reused: next_number takes the highest seen."""
+    key = f"{int(number):03d}"
+    rows = read_rows(designs_dir)
+    kept = [r for r in rows if r["number"] != key]
+    if len(kept) == len(rows):
+        return False
+    write_rows(kept, designs_dir)
+    return True
+
+
 def update_row(number: str | int, designs_dir: Path = DESIGNS_DIR, **values) -> dict:
     key = f"{int(number):03d}"
     rows = read_rows(designs_dir)

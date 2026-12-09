@@ -72,7 +72,7 @@ The prompt is `prompt` in `config.toml [openai_paint]`, and you can edit it.
    - Painted photos move to `photos\done\`, so they aren't painted again.
    - Claude checks each version's edges for writing, and versions with writing go to the batch's `rejected\` folder.
    - A version that looks like an existing design (for example, a photo you've painted before) is kept with a note.
-3. On the **Paintings** tab, keep the best version of each photo, then click **Finish batch**.
+3. On the **Paintings** tab, **Keep** the best version of each photo and **Decline** the rest (or **Decline the rest** for the whole batch).
 4. Click **Process inbox**. The listings use the disclosure for paintings made from a photograph.
 
 **Cost and budget.**
@@ -118,7 +118,7 @@ The settings are `text_check`, `text_attempts` and `text_repaint_denoise` in `co
    ```
    .venv\Scripts\python review.py
    ```
-   Click a painting to see it large. **Keep** the good ones; they move into `inbox\` with their record of how they were made. Then **Finish batch** deletes the rest.
+   Click a painting to see it large. **Keep** the good ones; they move into `inbox\` with their record of how they were made, and show under ACCEPTED. **Decline** sends one to the Recycle Bin, and **Decline the rest** does that for the whole batch.
 3. Press **Process inbox** at the top of the page, and the kept paintings become listings (below). Each listing uses the AI disclosure for how its painting was made.
 
 ### Changing a painting
@@ -131,7 +131,7 @@ Claude turns your words into a new prompt (scene, style and things to avoid), an
 - **Medium:** change things in it (replace a hut, swap trees) and keep the composition.
 - **Big:** restyle it (palette knife, simpler shapes, a new sky); the composition moves a little.
 
-You can change a changed version again: for example a big restyle, then a small "lighten the forest". Keeping a changed version of a listing makes a new design, so reject the old one.
+You can change a changed version again: for example a big restyle, then a small "lighten the forest". Keeping a changed version of a listing makes a new design, so decline the old one.
 
 From PowerShell:
 ```
@@ -173,11 +173,18 @@ Other options: `--count 6` for more versions, `--portrait` for tall theme painti
    ```
    .venv\Scripts\python review.py
    ```
-   Your browser opens on the **Listings** tab, with each new design's 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
+   Your browser opens on the **Listings** tab. Every tab has a **TO REVIEW** section at the top and a folded **ACCEPTED** section below it, which you open by clicking its heading. The tabs are **Rooms**, **Paintings** and **Listings**, and the number on each is how many items are waiting.
+
+   Under TO REVIEW, each new design shows its 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
    - **Approve** marks the design approved and, once Etsy is connected (see [Etsy](#etsy)), sends it to Etsy as a draft: the title, tags and description, the 9 images in order, and the 12 size and frame options with your prices. Progress shows at the bottom of the page, and the design's card then links to the draft. Approve is refused while anything breaks the rules.
    - **Save text** keeps your edits without approving.
    - **Rewrite with Claude** writes the text again (about 15 seconds).
-   - **Reject** sets the design aside, with an optional reason saved in its notes. The files are kept.
+   - **Decline** deletes the design:
+     - Its folder goes to the Windows Recycle Bin, so you can restore it from there if you mis-click.
+     - It leaves `index.csv`, and its number is never reused.
+     - If the design is already on Etsy, the page reminds you to delete that listing in Shop Manager as well. Declining here doesn't touch Etsy.
+
+   Approved designs and Etsy drafts move to ACCEPTED. There you can still edit their text, move an approved one **Back to review**, or Decline it.
 
    Leave the PowerShell window open while you use the page; press Ctrl+C in it when you're done. The page only works on this PC. If you add a painting to `inbox\` while the page is open, a **Process inbox** button appears at the top.
 4. Open the draft on Etsy (Shop Manager > Listings > Drafts, or the link on the review page), check it, and press **Publish**. Then record it as live:
@@ -264,7 +271,7 @@ If a painting is too small for a size, `process.py` warns, for example `A2: only
 | Command | What it does |
 |---|---|
 | `.venv\Scripts\python status.py` | List every design and its status |
-| `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `rejected`, `draft`, `listed`, `printshrimp` |
+| `.venv\Scripts\python status.py 001 printshrimp` | Set a status: `processed`, `approved`, `draft`, `listed`, `printshrimp`. Declining on the review page deletes a design instead |
 | `.venv\Scripts\python status.py 001 --note "reshoot rooms"` | Replace a design's notes |
 | `.venv\Scripts\python process.py --redo 001` | Rebuild design 001's listing images and video, e.g. after adding rooms |
 | `.venv\Scripts\python process.py --media 001,012` | Remake the listing video, Pinterest pins and `pinterest.md` of existing designs |
@@ -301,12 +308,33 @@ Rooms are made on this PC from recipes in `assets\rooms\room-prompts.toml` (a pr
    ```
    .venv\Scripts\python generate_rooms.py living-sage --count 6
    ```
-2. Open the batch's `sheet.jpg`. The command prints where it is, e.g. `assets\rooms\candidates\living-sage-20261202-0015\sheet.jpg`. Each room shows a painting already framed where it would hang. Rooms marked REJECTED had no furniture to measure from, or no plain wall.
-3. Accept the numbers you like, using the batch name and numbers from the sheet:
+2. Review them on the review page's **Rooms** tab: run `.venv\Scripts\python review.py`, then click **Rooms**.
+   - New candidates appear under TO REVIEW, each with a painting already framed where it would hang.
+   - A warning shows when the automatic check found no furniture to measure from, or a busy wall.
+   - **Accept** adds a candidate to the room library and moves it to ACCEPTED. This takes about 20 seconds, because the room is upscaled and the frame placed.
+   - **Decline** sends a candidate to the Recycle Bin.
+
+   You can still accept from the command line, using the batch name and numbers the command prints. The batch's `sheet.jpg` shows all the numbers.
    ```
    .venv\Scripts\python generate_rooms.py --accept living-sage-20261202-0015 2,5
    ```
-   Each one is upscaled and placed, then added to `rooms.json` (as `living-sage-02`, `living-sage-03` and so on) with the recipe's type and tags. If a frame sits off-centre, run `mark_room.py` on that room (see below) to adjust it.
+
+### Reviewing and fixing rooms
+
+Every room in the library is a card on the **Rooms** tab. It shows the room with a sample painting framed in place, and the room's type, mood and colours. A **Landscape print / Portrait print** switch appears when the room has a spot for both.
+
+- **Accept** moves the room to ACCEPTED. Rooms still under TO REVIEW are used for listings until you decline them.
+- **Fix frame** is for when the print sits in an awkward place or is the wrong size:
+  - Drag the box to move it, and drag the dot at its corner to resize it. It keeps the A-paper shape.
+  - Press **Save frame**. A warning appears if the size looks wrong next to the furniture.
+- **Comment** is for anything a drag can't fix, such as "remove the plant", "frame too small for this sofa" or "make one like this with a lamp":
+  - Write it in the box and press **Save comment**. The card gets a **Needs changes** badge, and the **Needs changes** button lists every room with a comment.
+  - Ask Claude to "work through the room comments", and it will fix, regenerate or delete those rooms.
+  - Clear a comment once it's done.
+- **Decline** removes the room from the library and sends its image to the Recycle Bin.
+- **Used by design 001 · Redo them** appears when existing designs use the room. After you fix or decline it, this button rebuilds their listing images, video and pins.
+
+To see one mood at a time, pick it from the mood drop-down.
 
 There are recipes for six colour moods, each matched to a kind of painting:
 

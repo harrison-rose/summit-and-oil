@@ -3,3 +3,4 @@ numpy>=2.0
 opencv-python>=4.10
 openai>=3.0
 imageio-ffmpeg>=0.5
+send2trash>=1.8

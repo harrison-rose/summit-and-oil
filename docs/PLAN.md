@@ -195,7 +195,7 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
 
 **8. Review page.** `python review.py` starts a small local web page (`http://127.0.0.1:8765`, this PC only, Python's built-in server, no packages) and opens it in your browser. Every button sends a secret token made when the page starts, so other websites can't press them. Two tabs:
 - **Paintings:** each batch in `designs/_candidates/<batch>/` as a grid (each candidate is an image plus its provenance `.json`). **Keep** moves the painting and its provenance into `inbox/`, named from the provenance; **Finish batch** deletes the ones not kept. A **Process inbox** button at the top runs `process.py` in the background and shows its output.
-- **Listings:** every design with status `processed`: the 9 images (click to enlarge), and the title, 13 tags and description in editable boxes with character counts, checked against the shop's rules as you type. **Save text** writes `listing.md`; **Rewrite with Claude** runs `process.py --text NNN`; **Approve** saves, checks and sets the status to `approved` (refused while anything fails the check); **Reject** sets `rejected` with an optional reason in the notes. **Show all** lists approved and rejected designs too, with **Back to review**. From step 12, Approve also sends the listing to Etsy.
+- **Listings:** every design with status `processed`: the 9 images (click to enlarge), and the title, 13 tags and description in editable boxes with character counts, checked against the shop's rules as you type. **Save text** writes `listing.md`; **Rewrite with Claude** runs `process.py --text NNN`; **Approve** saves, checks and sets the status to `approved` (refused while anything fails the check); **Decline** sends the design folder to the Recycle Bin and removes its `index.csv` row; numbers are never reused. Approved designs and Etsy designs are listed under ACCEPTED, with **Back to review**. From step 12, Approve also sends the listing to Etsy.
 
 **9. Etsy publishing.** `pipeline/etsy.py` uses the Etsy Open API v3 (checked against Etsy's published OpenAPI spec, December 2026), with Python's standard library only. You register an app once: the seller app (your own shop only, approved within minutes) or a personal app; its Callback URL is `http://localhost:3003/oauth/redirect`. The keystring and shared secret live in `.env`; every request sends `x-api-key: keystring:shared_secret`. `etsy_setup.py` signs in through OAuth 2 with PKCE (scopes `listings_r listings_w shops_r`; the browser comes back to a one-off local page), saves the tokens in `.etsy-tokens.json` (access 1 hour, refresh 90 days, renewed automatically) and finds the shop, its delivery profile, processing profile (made to order preferred), production partner (PrintShrimp preferred), return policy and the Art & Collectibles > Prints > Digital Prints category, saving their ids in `config.toml [etsy.shop]`. It changes nothing on Etsy. Approve on the review page then runs `send_to_etsy.py NNN`: createDraftListing (title, description, tags, who_made `i_did`, when_made `made_to_order`, physical, the profiles, PrintShrimp as production partner, the lowest price), the 9 images uploaded with rank 1–9 and alt text, and updateListingInventory with 12 products: custom variations Size (513: "A4 - 21 x 29.7 cm" ... Etsy doesn't allow brackets) × Frame (514: Unframed, Black, White, Oak frame), priced from `config.toml [prices_gbp]` with price_on_property on both. Prices are used here only, never in the description text. Progress is kept in `designs/NNN/etsy.json`, so a send that stops part-way carries on instead of making a second listing. `publish = true` in `[etsy]` makes it publish straight away. The listing ID and URL (the draft editor link, or the live listing) are written to `index.csv` with status `draft` or `listed`.
 
@@ -277,7 +277,17 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - Made for 001 and 012, and checked frame by frame on contact sheets.
    - A ghosted logo over the painting was replaced by a dip to cream.
 
-18. **In progress.** A varied room library and room choice (`pipeline/room_choice.py`, `[room_choice]`).
+19. **Done.** The review page split into TO REVIEW and ACCEPTED on every tab, with a new **Rooms** tab (`pipeline/room_review.py`).
+   - **Rooms:** accept, decline, **Fix frame** (drag to move, corner to resize, A ratio kept, saved to `rooms.json` with the size check), a comment for Claude (`comment` field, Needs changes filter), and **Redo them** for designs using the room.
+   - **Room review state:** stored as `reviewed` in `rooms.json`. Candidates accepted on the page use `generate_rooms.py --accept ... --reviewed`.
+   - **Declining** anything sends it to the Windows Recycle Bin (`pipeline/trash.py`, `send2trash`). A declined listing loses its folder and its `index.csv` row (`IX.delete_row`).
+   - **Clean-up:** the `rejected` status is retired, and 002–011 were recycled.
+   - **Tested:**
+     - On temp copies: `remove_room`, `set_placement`, `delete_row` and `recycle`.
+     - Through the API: comment, accept and back, a frame move (preview rebuilt), and a bad token refused.
+     - On a throwaway batch and design: candidate decline and accept, library decline, and listing decline.
+     - In Chrome: the cards, drag-move, A-ratio resize and Cancel.
+18. **Done.** A varied room library and room choice (`pipeline/room_choice.py`, `[room_choice]`).
    - **Recipes:** six colour moods in `room-prompts.toml` (sage, Nordic white, warm terracotta, slate navy, cabin timber, stone linen) across living rooms, bedrooms, hallways and studies; office rooms can be image 03.
    - **Portrait:** accepted rooms also get a portrait placement when one fits.
    - **Choice:**
@@ -285,8 +295,9 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
      - The shortlist takes the best room per mood (first tag).
      - Claude picks from 3 previews (`claude -p`, Read).
      - The choice is saved in `designs/NNN/rooms.json`, which the video, the pins and `--refinish` reuse. `--redo` re-chooses and remakes the pins.
-   - **Done so far:** Nordic white (2 living rooms, 3 bedrooms).
-   - **Still to generate:** the other moods.
+   - **Library (2026-12-08):** 45 rooms from 15 recipes: 21 living rooms, 13 bedrooms, 7 studies and 4 hallways; 32 also fit portrait paintings. Each mood has 6–10 rooms.
+   - **Recipe fixes:** cabin-living (a timber-board wall was read as panelling, so frames floated up near the ceiling), nordic-hallway (the model hung its own art) and hallway-sage (panelling up the whole wall) now ask for a plain, bare wall.
+   - **Reviewing candidates:** reject any where plants or flowers would sit behind the frame, because the frame is drawn on top of the room.
 17. **Done.** Pinterest pins, `pinterest.md` and the gallery wall (`pipeline/pinterest.py`, `[pinterest]`, `--no-pins`, `--gallery`, `--add-to-listings`).
    - The first gallery pin cut off the outer frames, so it became a square room view with the three prints in a row below.
    - `send_to_etsy` now logs "image N of <count>" instead of "of 9".

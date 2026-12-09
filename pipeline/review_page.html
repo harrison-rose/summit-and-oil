@@ -91,20 +91,63 @@ footer.legal { text-align: center; font-size: 12px; color: var(--grey); padding:
 #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--slate); color: var(--cream);
          padding: 10px 18px; border-radius: 8px; font-size: 14px; display: none; z-index: 30; max-width: 90vw; }
 #toast.bad { background: var(--bad); }
+/* TO REVIEW / ACCEPTED sections */
+.section { margin-bottom: 34px; }
+.sechead { display: flex; align-items: baseline; gap: 12px; margin: 4px 0 6px; flex-wrap: wrap; }
+.sechead h2 { font: 700 14px "Inter"; letter-spacing: .14em; margin: 0; }
+.sechead .pill { font-size: 12px; padding: 1px 10px; border-radius: 10px; background: var(--ochre); color: white; }
+.sechead .pill.ok { background: var(--ok); }
+details.section > summary { cursor: pointer; list-style: none; }
+details.section > summary::-webkit-details-marker { display: none; }
+details.section > summary .sechead h2::before { content: "▸ "; }
+details.section[open] > summary .sechead h2::before { content: "▾ "; }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filters button.on { background: var(--slate); color: var(--cream); }
+.filters select { font: 13px "Inter"; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+/* room cards */
+.rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; margin-top: 12px; }
+@media (max-width: 520px) { .rgrid { grid-template-columns: 1fr; } }
+.room { background: white; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.room.flag { border-color: var(--ochre); box-shadow: 0 0 0 2px #E9C9A6; }
+.stage { position: relative; background: #EEE; line-height: 0; user-select: none; touch-action: none; }
+.stage img { width: 100%; display: block; cursor: zoom-in; }
+.stage.adjusting img { cursor: default; }
+.box { position: absolute; outline: 2px solid var(--ochre); background: rgba(176,106,44,.18); cursor: move; }
+.box .handle { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%;
+               background: var(--ochre); border: 2px solid white; cursor: nwse-resize; }
+.room .body { padding: 10px 12px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.room .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.room .title b { font-size: 14px; }
+.chip { font-size: 11px; padding: 1px 8px; border-radius: 9px; background: #EFE9DC; color: var(--grey); }
+.chip.flag { background: var(--ochre); color: white; }
+.chip.cand { background: #DDE6EE; color: #2D4A63; }
+.swatches { display: inline-flex; gap: 2px; }
+.swatches i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; border: 1px solid rgba(0,0,0,.08); }
+.room .warn { color: var(--bad); font-size: 12px; }
+.room .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.room .row .btn { padding: 5px 11px; font-size: 13px; }
+.room .row .spacer { flex: 1; }
+.room textarea.comment { min-height: 0; font-size: 13px; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--slate); color: var(--cream); }
 </style>
 </head>
 <body>
 <header>
   <h1>Summit <span>&amp;</span> Oil</h1>
   <nav>
-    <button id="tab-listings" class="on" onclick="show('listings')">Listings <span class="badge" id="n-listings">0</span></button>
+    <button id="tab-rooms" onclick="show('rooms')">Rooms <span class="badge" id="n-rooms">0</span></button>
     <button id="tab-paintings" onclick="show('paintings')">Paintings <span class="badge" id="n-paintings">0</span></button>
+    <button id="tab-listings" class="on" onclick="show('listings')">Listings <span class="badge" id="n-listings">0</span></button>
   </nav>
   <div class="job" id="job"></div>
 </header>
 <main>
-  <section id="listings"></section>
+  <section id="rooms" hidden></section>
   <section id="paintings" hidden></section>
+  <section id="listings"></section>
   <section id="jobpanel" hidden class="card">
     <h2 id="joblabel"></h2>
     <pre class="log" id="joblog"></pre>
@@ -116,7 +159,11 @@ footer.legal { text-align: center; font-size: 12px; color: var(--grey); padding:
 
 <script>
 const TOKEN = "{{TOKEN}}";
-let S = null, showAll = false, editing = {}, wasRunning = false;
+let S = null, editing = {}, wasRunning = false;
+const TABS = ["rooms", "paintings", "listings"];
+const roomView = {}, commentDraft = {};      // per room: orientation shown; comment being typed
+let adjusting = null;                        // the room whose frame is being dragged
+let roomFilter = "all", moodFilter = "";
 const changeText = {}, changeStrength = {};   // what you've typed / chosen in each "Change" box, kept across refreshes
 
 // A "Change" box: you describe the change in plain words, and new versions appear on the Paintings tab.
@@ -163,7 +210,7 @@ async function post(url, data = {}) {
   return j;
 }
 function show(which) {
-  for (const w of ["listings", "paintings"]) {
+  for (const w of TABS) {
     document.getElementById(w).hidden = w !== which;
     document.getElementById("tab-" + w).classList.toggle("on", w === which);
   }
@@ -171,15 +218,31 @@ function show(which) {
 }
 
 async function load() {
-  const r = await fetch("/api/state" + (showAll ? "?all=1" : ""));
+  const r = await fetch("/api/state");
   S = await r.json();
-  const toReview = S.counts.processed || 0;
   const cands = S.batches.reduce((n, b) => n + b.candidates.length, 0);
-  setBadge("n-listings", toReview); setBadge("n-paintings", cands);
+  setBadge("n-rooms", S.rooms.to_review.length);
+  setBadge("n-paintings", cands);
+  setBadge("n-listings", S.listings.filter(L => L.status === "processed").length);
   renderJob();
+  renderRooms();
   renderListings();
   renderPaintings();
 }
+
+// A TO REVIEW / ACCEPTED section. Accepted sections fold away (click the heading to open them).
+const sectionOpen = {};
+function section(title, count, kids, { accepted = false, extra = null, empty = "" } = {}) {
+  const head = el("div", { class: "sechead" }, el("h2", {}, title),
+    el("span", { class: "pill" + (accepted ? " ok" : "") }, String(count)), extra);
+  const body = count ? kids : el("p", { class: "muted" }, empty);
+  if (!accepted) return el("div", { class: "section" }, head, body);
+  const d = el("details", { class: "section" }, el("summary", {}, head), body);
+  if (sectionOpen[title]) d.open = true;
+  d.addEventListener("toggle", () => { sectionOpen[title] = d.open; });
+  return d;
+}
+const typing = box => box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
 function setBadge(id, n) { const b = document.getElementById(id); b.textContent = n; b.classList.toggle("zero", !n); }
 
 function renderJob() {
@@ -213,24 +276,166 @@ async function processInbox() {
   catch (e) { toast(e.message, true); }
 }
 
+// ---------- rooms ----------
+const A_RATIO = Math.SQRT2;
+const MOODS = { "sage-oak-warm": "Sage & oak", "nordic-white": "Nordic white", "warm-terracotta": "Warm terracotta",
+                "slate-navy": "Slate navy", "cabin-timber": "Cabin timber", "stone-linen": "Stone linen" };
+const moodOf = c => c.kind === "room" ? c.mood : (S.rooms.recipe_moods || {})[c.recipe] || "";
+
+function renderRooms() {
+  const box = document.getElementById("rooms");
+  if (adjusting || typing(box)) return;     // don't wipe a frame you're dragging or a comment you're typing
+  box.replaceChildren();
+  const R = S.rooms;
+  const keep = c => (roomFilter !== "changes" || (c.kind === "room" && c.comment)) && (!moodFilter || moodOf(c) === moodFilter);
+  const todo = R.to_review.filter(keep), done = R.accepted.filter(keep);
+  const moods = [...new Set([...R.to_review, ...R.accepted].map(moodOf).filter(Boolean))].sort();
+  const pick = el("select", { onchange: () => { moodFilter = pick.value; renderRooms(); } },
+    el("option", { value: "" }, "All moods"), moods.map(m => el("option", { value: m }, MOODS[m] || m)));
+  pick.value = moodFilter;
+  box.append(el("div", { class: "toolbar" },
+    el("div", { class: "filters" },
+      el("button", { class: "btn" + (roomFilter === "all" ? " on" : ""), onclick: () => { roomFilter = "all"; renderRooms(); } }, "All rooms"),
+      el("button", { class: "btn" + (roomFilter === "changes" ? " on" : ""), onclick: () => { roomFilter = "changes"; renderRooms(); } },
+         `Needs changes (${R.needs_changes})`),
+      pick),
+    el("span", { class: "spacer" }),
+    el("span", { class: "muted small" }, "Accept the rooms you like, decline the rest. Drag a frame to fix it, or leave a comment for Claude.")));
+  box.append(
+    section("TO REVIEW", todo.length, el("div", { class: "rgrid" }, todo.map(roomCard)),
+            { empty: roomFilter === "changes" ? "No rooms with comments here." : "All rooms reviewed." }),
+    section("ACCEPTED", done.length, el("div", { class: "rgrid" }, done.map(roomCard)),
+            { accepted: true, extra: el("span", { class: "muted small" }, "in use for listing photos · click to show"), empty: "None accepted yet." }));
+}
+
+async function roomAction(action, body, msg) {
+  try { const r = await post("/api/room/" + action, body); if (msg) toast(typeof msg === "function" ? msg(r) : msg); load(); return r; }
+  catch (err) { toast(err.message, true); }
+}
+
+function roomCard(c) {
+  if (c.kind === "candidate") return candidateRoomCard(c);
+  const orients = Object.keys(c.views);
+  let o = roomView[c.id] && c.views[roomView[c.id]] ? roomView[c.id] : orients[0];
+  const v = c.views[o];
+  const stage = el("div", { class: "stage" });
+  const img = el("img", { src: v ? v.preview : c.room_image, loading: "lazy", alt: c.id, onclick: () => { if (adjusting !== c.id) zoom(img.src); } });
+  stage.append(img);
+
+  const seg = orients.length > 1 ? el("div", { class: "seg" }, orients.map(name =>
+    el("button", { class: "btn" + (name === o ? " on" : ""), onclick: () => { roomView[c.id] = name; renderRooms(); } },
+       name === "landscape" ? "Landscape print" : "Portrait print"))) : el("span", { class: "chip" }, (o || "no") + " print only");
+
+  const comment = el("textarea", { class: "comment", rows: 2,
+    placeholder: "What should change? e.g. \"frame too high\", \"remove the plant\", \"make a version with a lamp\"",
+    oninput: () => { commentDraft[c.id] = comment.value; saveComment.disabled = comment.value === c.comment; } });
+  comment.value = commentDraft[c.id] ?? c.comment;
+  const saveComment = el("button", { class: "btn", disabled: comment.value === c.comment, onclick: async () => {
+    await roomAction("comment", { id: c.id, comment: comment.value }, comment.value.trim() ? "Comment saved: Claude will work through it" : "Comment cleared");
+    delete commentDraft[c.id]; } }, c.comment ? "Update comment" : "Save comment");
+
+  const warn = v && v.checks.length ? el("div", { class: "warn" }, "⚠ " + v.checks.join("; ")) : null;
+  const used = c.used_by.length ? el("div", { class: "small muted" }, `Used by design ${c.used_by.join(", ")}  `,
+    el("button", { class: "btn", style: "padding:2px 9px;font-size:12px", title: "Rebuild their listing images, video and pins with this room as it is now",
+                   onclick: () => roomAction("redo", { numbers: c.used_by }, `Rebuilding ${c.used_by.join(", ")} (see the log below)`) }, "Redo them")) : null;
+
+  const adjustBtn = el("button", { class: "btn", disabled: !v, onclick: () => startAdjust(c, o, stage, img, actions) }, "Fix frame");
+  const actions = el("div", { class: "row" },
+    c.reviewed
+      ? el("button", { class: "btn", onclick: () => roomAction("unaccept", { id: c.id }, `${c.id} moved back to review`) }, "Back to review")
+      : el("button", { class: "btn primary", onclick: () => roomAction("accept", { id: c.id }, `${c.id} accepted`) }, "Accept"),
+    adjustBtn, el("span", { class: "spacer" }),
+    el("button", { class: "btn danger", onclick: () => {
+      const extra = c.used_by.length ? `\n\nDesign ${c.used_by.join(", ")} uses it: they choose a new room when you redo them.` : "";
+      if (!confirm(`Decline ${c.id}? It leaves the room library and the image goes to the Recycle Bin.${extra}`)) return;
+      roomAction("decline", { id: c.id }, r => `${c.id} declined` + (r.used_by && r.used_by.length ? `. Redo ${r.used_by.join(", ")} to give them a new room.` : ""));
+    } }, "Decline"));
+
+  return el("div", { class: "room" + (c.comment ? " flag" : "") }, stage,
+    el("div", { class: "body" },
+      el("div", { class: "title" }, el("b", {}, c.id), el("span", { class: "chip" }, c.type),
+        el("span", { class: "chip" }, MOODS[c.mood] || c.mood),
+        el("span", { class: "swatches" }, c.palette.map(p => el("i", { style: `background:rgb(${p.join(",")})` }))),
+        c.comment ? el("span", { class: "chip flag" }, "Needs changes") : null),
+      seg, warn, used, actions, el("div", { class: "row" }, comment, saveComment)));
+}
+
+function candidateRoomCard(c) {
+  const img = el("img", { src: c.preview, loading: "lazy", alt: c.id, onclick: () => zoom(c.preview) });
+  return el("div", { class: "room" }, el("div", { class: "stage" }, img),
+    el("div", { class: "body" },
+      el("div", { class: "title" }, el("b", {}, `${c.recipe} candidate`), el("span", { class: "chip cand" }, "not in the library yet"),
+        el("span", { class: "chip" }, MOODS[moodOf(c)] || moodOf(c))),
+      el("div", { class: "small muted" }, `${c.batch} #${c.n}`),
+      c.verdict ? el("div", { class: "warn" }, "⚠ Automatic check: " + c.verdict + " (look before accepting)") : null,
+      el("div", { class: "small muted" }, "Accepting adds it to the library (about 20 seconds); then you can fix its frame."),
+      el("div", { class: "row" },
+        el("button", { class: "btn primary", onclick: () => roomAction("accept", { batch: c.batch, n: c.n },
+          r => (r.queued ? "Queued: " : "") + `adding ${c.recipe} #${c.n} to the library (see the log below)`) }, "Accept"),
+        el("span", { class: "spacer" }),
+        el("button", { class: "btn danger", onclick: () => roomAction("decline", { batch: c.batch, n: c.n }, "Declined: in the Recycle Bin") }, "Decline"))));
+}
+
+// Fix frame: the plain room with a box you can drag (move) and resize from the corner (kept to A-paper shape).
+function startAdjust(c, o, stage, img, actions) {
+  adjusting = c.id;
+  const [W, H] = c.size, [px, py, pw] = c.views[o].placement;
+  const ratio = o === "landscape" ? 1 / A_RATIO : A_RATIO;          // height / width
+  let box = { x: px, y: py, w: pw };
+  img.src = c.room_image;
+  stage.classList.add("adjusting");
+  const handle = el("div", { class: "handle", title: "Drag to resize" });
+  const frame = el("div", { class: "box", title: "Drag to move" }, handle);
+  stage.append(frame);
+  const draw = () => {
+    box.w = Math.max(W * 0.04, Math.min(box.w, W, H / ratio));
+    box.x = Math.max(0, Math.min(box.x, W - box.w));
+    box.y = Math.max(0, Math.min(box.y, H - box.w * ratio));
+    Object.assign(frame.style, { left: box.x / W * 100 + "%", top: box.y / H * 100 + "%",
+                                 width: box.w / W * 100 + "%", height: box.w * ratio / H * 100 + "%" });
+  };
+  draw();
+  let drag = null;
+  const scale = () => W / stage.getBoundingClientRect().width;     // room pixels per screen pixel
+  frame.addEventListener("pointerdown", ev => {
+    ev.preventDefault(); frame.setPointerCapture(ev.pointerId);
+    drag = { mode: ev.target === handle ? "size" : "move", sx: ev.clientX, sy: ev.clientY, start: { ...box } };
+  });
+  frame.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const k = scale(), dx = (ev.clientX - drag.sx) * k, dy = (ev.clientY - drag.sy) * k;
+    if (drag.mode === "move") { box.x = drag.start.x + dx; box.y = drag.start.y + dy; }
+    else { box.w = drag.start.w + Math.max(dx, dy / ratio); }          // top-left corner stays put
+    draw();
+  });
+  frame.addEventListener("pointerup", () => { drag = null; });
+  const finish = () => { adjusting = null; load(); };
+  actions.replaceChildren(
+    el("span", { class: "small muted" }, `Drag the box to move the ${o} print, the dot to resize. `),
+    el("span", { class: "spacer" }),
+    el("button", { class: "btn", onclick: finish }, "Cancel"),
+    el("button", { class: "btn primary", onclick: async () => {
+      try {
+        const r = await post("/api/room/placement", { id: c.id, orientation: o, x: box.x, y: box.y, w: box.w });
+        toast(r.checks.length ? "Saved, but check: " + r.checks.join("; ") : "Frame saved", r.checks.length > 0);
+      } catch (err) { toast(err.message, true); }
+      finish();
+    } }, "Save frame"));
+}
+
 // ---------- listings ----------
 function renderListings() {
   const box = document.getElementById("listings");
-  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;  // don't wipe typing
+  if (typing(box)) return;  // don't wipe typing
   box.replaceChildren();
-  const bar = el("div", { class: "toolbar" },
-    el("h2", {}, showAll ? "All listings" : "Listings to review"),
-    el("span", { class: "muted small" }, Object.entries(S.counts).filter(([, n]) => n).map(([s, n]) => `${n} ${s}`).join(" · ")),
-    el("span", { class: "spacer" }),
-    el("button", { class: "btn", onclick: () => { showAll = !showAll; editing = {}; load(); } }, showAll ? "Show only to review" : "Show all"));
-  box.append(bar);
-  if (!S.listings.length) {
-    box.append(el("div", { class: "empty" }, el("h2", {}, "Nothing to review"),
-      el("p", {}, S.inbox.length ? "There are paintings in the inbox: press Process inbox at the top."
-                                 : "Put a painting in inbox\\ (or keep one in Paintings), then process it.")));
-    return;
-  }
-  for (const L of S.listings) box.append(listingCard(L));
+  const todo = S.listings.filter(L => L.status === "processed");
+  const done = S.listings.filter(L => L.status !== "processed");
+  box.append(
+    section("TO REVIEW", todo.length, todo.map(listingCard), {
+      empty: S.inbox.length ? "Nothing to review. There are paintings in the inbox: press Process inbox at the top."
+                            : "Nothing to review. Keep a painting on the Paintings tab (or put one in inbox\\), then process it." }),
+    section("ACCEPTED", done.length, done.map(listingCard), { accepted: true,
+      extra: el("span", { class: "muted small" }, "approved and on Etsy · click to show"), empty: "None yet." }));
 }
 
 function listingCard(L) {
@@ -297,11 +502,14 @@ function listingCard(L) {
           toast(`${L.number} approved` + (res.etsy ? `. ${res.etsy}` : ""), res.etsy && res.etsy.startsWith("Not")); load(); }
     catch (err) { if (err.data && err.data.problems) { e.problems = err.data.problems; showChecks(); } toast(err.message, true); } } },
     L.status === "approved" ? "Save and keep approved" : "Approve");
-  const rejectBtn = el("button", { class: "btn danger", onclick: async () => {
-    const reason = prompt("Reject this design? It stays in designs\\ with status 'rejected'.\nReason (optional):", "");
-    if (reason === null) return;
-    try { await post(`/api/listing/${L.number}/reject`, { reason }); delete editing[L.number]; toast(`${L.number} rejected`); load(); }
-    catch (err) { toast(err.message, true); } } }, "Reject");
+  const onEtsy = ["draft", "listed"].includes(L.status);
+  const declineBtn = el("button", { class: "btn danger", onclick: async () => {
+    const msg = `Decline ${L.number} ${L.name.replace(/-/g, " ")}?\n\nIts whole folder (images, print files, text) goes to the Recycle Bin ` +
+      `and it leaves index.csv.` + (onEtsy ? `\n\nIt is on Etsy: this does NOT delete it there. Delete the Etsy listing in Shop Manager too.` : "");
+    if (!confirm(msg)) return;
+    try { await post(`/api/listing/${L.number}/decline`); delete editing[L.number];
+          toast(`${L.number} declined: in the Recycle Bin` + (onEtsy ? ". Delete it on Etsy too." : ""), onEtsy); load(); }
+    catch (err) { toast(err.message, true); } } }, "Decline");
   const reopenBtn = el("button", { class: "btn", onclick: async () => {
     try { await post(`/api/listing/${L.number}/reopen`); toast(`${L.number} is back in the review queue`); load(); }
     catch (err) { toast(err.message, true); } } }, "Back to review");
@@ -317,7 +525,7 @@ function listingCard(L) {
         L.etsy_url ? el("div", { class: "notes" }, el("b", {}, "On Etsy: "),
                         el("a", { href: L.etsy_url, target: "_blank", rel: "noopener" }, L.etsy_url)) : null,
         el("div", { class: "changebar" },
-          changeBox("design-" + L.number, "Change the painting: describe it in plain words. New versions appear on the Paintings tab; keeping one makes a new design (then reject this one)."),
+          changeBox("design-" + L.number, "Change the painting: describe it in plain words. New versions appear on the Paintings tab; keeping one makes a new design (then decline this one)."),
           el("button", { class: "btn", onclick: () => sendChange("design-" + L.number, { number: L.number }, "design " + L.number) }, "Change painting"))),
       el("div", {},
         el("label", {}, "Title", titleCount), title,
@@ -325,25 +533,27 @@ function listingCard(L) {
         el("label", {}, "Description"), desc,
         checks,
         el("div", { class: "actions" }, approveBtn, saveBtn, rewriteBtn, el("span", { class: "spacer" }),
-           L.status === "processed" ? rejectBtn : reopenBtn))));
+           L.status === "approved" ? reopenBtn : null, declineBtn))));
 }
 
 // ---------- painting candidates ----------
 function renderPaintings() {
   const box = document.getElementById("paintings");
-  if (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select")) return;  // don't wipe typing
+  if (typing(box)) return;  // don't wipe typing
   box.replaceChildren();
-  if (!S.batches.length) {
-    box.append(el("div", { class: "empty" }, el("h2", {}, "No painting candidates"),
-      el("p", {}, "The painting generator (plan step 13) puts its batches here. Until then, save paintings straight into inbox\\.")));
-    return;
-  }
+  const todo = S.batches.filter(b => b.candidates.length);
+  const nTodo = todo.reduce((n, b) => n + b.candidates.length, 0);
+  const batchCards = [];
   for (const b of S.batches) {
+    if (!b.candidates.length) {     // everything kept or declined: tidy the empty batch away
+      post("/api/batch/finish", { batch: b.name }).catch(() => {});
+      continue;
+    }
     const finish = el("button", { class: "btn danger", onclick: async () => {
       const left = b.candidates.length;
-      if (!confirm(`Finish batch ${b.name}? The ${left} painting${left === 1 ? "" : "s"} you didn't keep will be deleted.`)) return;
-      try { await post("/api/batch/finish", { batch: b.name }); toast("Batch finished"); load(); } catch (err) { toast(err.message, true); } } },
-      "Finish batch");
+      if (!confirm(`Decline the ${left} painting${left === 1 ? "" : "s"} left in ${b.name}? They go to the Recycle Bin.`)) return;
+      try { await post("/api/batch/finish", { batch: b.name }); toast("Declined: in the Recycle Bin"); load(); } catch (err) { toast(err.message, true); } } },
+      "Decline the rest");
     const grid = el("div", { class: "grid" }, b.candidates.map(c => {
       const p = c.provenance || {};
       const desc = [p.source_type, p.theme || p.photo, p.seed !== undefined ? "seed " + p.seed : null].filter(Boolean).join(" · ");
@@ -353,6 +563,9 @@ function renderPaintings() {
           el("div", { class: "row" }, el("span", {}, c.id),
             el("button", { class: "btn", title: "New versions of this painting with the change in the box above",
                            onclick: () => sendChange(b.name, { batch: b.name, id: c.id }, c.id) }, "Change this"),
+            el("button", { class: "btn danger", onclick: async () => {
+              try { await post("/api/candidate/decline", { batch: b.name, id: c.id }); toast(`Declined ${c.id}: in the Recycle Bin`); load(); }
+              catch (err) { toast(err.message, true); } } }, "Decline"),
             el("button", { class: "btn primary", onclick: async () => {
               try { const r = await post("/api/candidate/keep", { batch: b.name, id: c.id }); toast(`Kept: inbox\\${r.inbox}`); load(); }
               catch (err) { toast(err.message, true); } } }, "Keep")),
@@ -361,19 +574,26 @@ function renderPaintings() {
     const change = b.candidates.length ? el("div", { class: "changebar" },
       changeBox(b.name, "Not quite right? Describe a change in plain words, e.g. \"warmer evening light, less snow, simpler palette-knife brushwork\". Then press Change this on a painting, or Change all."),
       el("button", { class: "btn", onclick: () => sendChange(b.name, { batch: b.name }, "every painting in this batch") }, "Change all")) : null;
-    box.append(el("div", { class: "card" },
+    batchCards.push(el("div", { class: "card" },
       el("div", { class: "toolbar" }, el("h2", {}, b.name),
         el("span", { class: "muted small" }, `${b.candidates.length} to look at` + (b.kept.length ? ` · ${b.kept.length} kept` : "")),
         el("span", { class: "spacer" }), finish),
-      change,
-      b.candidates.length ? grid : el("p", { class: "muted" }, "All looked at. Finish the batch to tidy it away.")));
+      change, grid));
   }
+  const inboxGrid = el("div", { class: "grid" }, S.inbox.map(name => el("div", { class: "cand" },
+    el("img", { src: "/inbox/" + encodeURIComponent(name), loading: "lazy", alt: name, onclick: () => zoom("/inbox/" + encodeURIComponent(name)) }),
+    el("div", { class: "meta" }, el("b", {}, name), el("div", {}, "in inbox\\, ready to process")))));
+  box.append(
+    section("TO REVIEW", nTodo, batchCards, { empty: "No painting candidates. Put photos in photos\\ and press Paint photos at the top." }),
+    section("ACCEPTED", S.inbox.length, inboxGrid, { accepted: true,
+      extra: S.inbox.length ? el("button", { class: "btn primary", onclick: ev => { ev.preventDefault(); processInbox(); } }, "Process inbox") : null,
+      empty: "Nothing kept yet. Kept paintings wait in inbox\\ until you process them." }));
 }
 
-show(location.hash === "#paintings" ? "paintings" : "listings");
+show(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "listings");
 load();
 setInterval(() => { if (S && (S.job.running || wasRunning)) load(); }, 1500);
-window.addEventListener("focus", () => { if (!Object.values(editing).some(e => e.dirty)) load(); });
+window.addEventListener("focus", () => { if (!adjusting && !Object.values(editing).some(e => e.dirty)) load(); });
 </script>
 </body>
 </html>
