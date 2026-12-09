@@ -203,10 +203,24 @@ def decline_candidate(batch_name: str, n: int) -> None:
     if n not in info["declined"]:
         info["declined"].append(n)
     info_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
-    accepted, declined = info.get("accepted", {}), set(info["declined"])
+    tidy_batch(batch_name)
+
+
+def tidy_batch(batch_name: str) -> bool:
+    """Recycle a candidate batch once every candidate in it is accepted or declined.
+
+    Accepted rooms keep their own copy in assets/rooms/originals/, so nothing is lost."""
+    batch = CANDIDATES / batch_name
+    info_path = batch / "batch.json"
+    if not info_path.exists():
+        return False
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    accepted, declined = info.get("accepted", {}), set(info.get("declined", []))
     if all(str(r["n"]) in accepted or r["n"] in declined or not (batch / f"{r['n']:02d}.png").exists()
            for r in info.get("results", [])):
         recycle(batch)
+        return True
+    return False
 
 
 def set_placement(room_id: str, orientation: str, x: float, y: float, w: float, cfg: dict) -> list[str]:

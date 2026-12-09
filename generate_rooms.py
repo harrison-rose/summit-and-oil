@@ -169,6 +169,9 @@ def accept(batch_name: str, numbers: list[int], cfg: dict, reviewed: bool = Fals
         has_portrait = R.load_rooms() and next(r for r in R.load_rooms() if r.id == room_id).portrait
         print(f"  {n}: saved as {room_id}" + (" (landscape and portrait)" if has_portrait else " (landscape only)")
               + (f" (check: {verdict})" if verdict else ""))
+    from pipeline.room_review import tidy_batch
+    if tidy_batch(batch_name):
+        print(f"Every candidate in {batch_name} is now accepted or declined: batch folder sent to the Recycle Bin.")
     print("Done. Rebuild a design's images with the new rooms:  python process.py --redo NNN")
     return 0
 

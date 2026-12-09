@@ -313,6 +313,7 @@ Rooms are made on this PC from recipes in `assets\rooms\room-prompts.toml` (a pr
    - A warning shows when the automatic check found no furniture to measure from, or a busy wall.
    - **Accept** adds a candidate to the room library and moves it to ACCEPTED. This takes about 20 seconds, because the room is upscaled and the frame placed.
    - **Decline** sends a candidate to the Recycle Bin.
+   - Once every candidate in a batch is accepted or declined, the batch folder goes to the Recycle Bin too. Accepted rooms keep their own copy in `assets\rooms\originals\`.
 
    You can still accept from the command line, using the batch name and numbers the command prints. The batch's `sheet.jpg` shows all the numbers.
    ```
