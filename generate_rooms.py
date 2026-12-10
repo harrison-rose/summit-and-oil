@@ -169,6 +169,9 @@ def accept(batch_name: str, numbers: list[int], cfg: dict, reviewed: bool = Fals
         has_portrait = R.load_rooms() and next(r for r in R.load_rooms() if r.id == room_id).portrait
         print(f"  {n}: saved as {room_id}" + (" (landscape and portrait)" if has_portrait else " (landscape only)")
               + (f" (check: {verdict})" if verdict else ""))
+        if cfg["rooms"].get("decor_check", True):
+            from pipeline import decor_check
+            decor_check.run([room_id], cfg)
     from pipeline.room_review import tidy_batch
     if tidy_batch(batch_name):
         print(f"Every candidate in {batch_name} is now accepted or declined: batch folder sent to the Recycle Bin.")
@@ -184,9 +187,25 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="list the recipes")
     ap.add_argument("--reviewed", action="store_true", help="with --accept: mark them reviewed (the review page uses this)")
     ap.add_argument("--accept", nargs=2, metavar=("BATCH", "NUMBERS"), help="e.g. --accept living-sage-20261202-1405 2,5")
+    ap.add_argument("--fix", nargs="?", const="", metavar="IDS",
+                    help="Claude and ComfyUI repaint the problems in flagged rooms (default: every flagged room); "
+                         "results wait for Use fix / Discard on the review page")
+    ap.add_argument("--decor-check", nargs="?", const="", metavar="IDS|all",
+                    help="Claude checks rooms for distorted objects: rooms not checked yet, 'all', or room ids")
     args = ap.parse_args()
     cfg = load_config()
 
+    if args.fix is not None:
+        from pipeline import room_fix
+        ids = [i for i in re.split(r"[,\s]+", args.fix.strip()) if i] or None
+        room_fix.run(ids, cfg)
+        return 0
+    if args.decor_check is not None:
+        from pipeline import decor_check
+        which = args.decor_check.strip()
+        ids = None if which in ("", "all") else [i for i in re.split(r"[,\s]+", which) if i]
+        decor_check.run(ids, cfg, recheck=(which == "all"))
+        return 0
     if args.list or not (args.recipe or args.accept):
         _shared, recipes = load_recipes()
         for r in recipes.values():

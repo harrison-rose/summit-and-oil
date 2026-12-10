@@ -110,6 +110,14 @@ JOB = Job()
 
 # ---------- reading the queues ----------
 
+def _etsy_progress(design: Path) -> dict:
+    p = design / "etsy.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 def listing_state(design: Path, row: dict, cfg: dict) -> dict:
     text_path = design / "listing.md"
     stype = row.get("source_type") or source_type_for(design)
@@ -119,6 +127,9 @@ def listing_state(design: Path, row: dict, cfg: dict) -> dict:
         "number": row["number"], "name": row["name"], "status": row["status"], "date": row["date"],
         "notes": row["notes"], "source_type": stype, "folder": design.name, "etsy_url": row["etsy_url"],
         "images": [f"/file/{design.name}/listing-images/{p.name}" for p in images],
+        "video": (f"/file/{design.name}/listing-images/video-etsy.mp4"
+                  if (design / "listing-images" / "video-etsy.mp4").exists() else None),
+        "video_on_etsy": bool(_etsy_progress(design).get("video_id")),
         "has_text": listing is not None,
         "title": listing["title"] if listing else "", "tags": listing["tags"] if listing else [],
         "description": listing["description"] if listing else "",
@@ -274,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
                 f = safe_child(base, path.split("/", 2)[2])
             except ValueError:
                 return self.send(404, b"not found", "text/plain")
-            if not f.is_file() or f.suffix.lower() not in IMAGE_EXTS | {".ttf"}:
+            if not f.is_file() or f.suffix.lower() not in IMAGE_EXTS | {".ttf", ".mp4"}:
                 return self.send(404, b"not found", "text/plain")
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             return self.send(200, f.read_bytes(), ctype, {"Cache-Control": "max-age=60"})
@@ -357,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/candidate/decline":
                 decline_painting(data["batch"], data["id"])
                 return self.send_json({"ok": True})
-            m = re.fullmatch(r"/api/room/(accept|unaccept|decline|placement|comment|redo)", path)
+            m = re.fullmatch(r"/api/room/(accept|unaccept|decline|placement|comment|redo|decor-ok|decor-check|fix|fix-all|use-fix|discard-fix)", path)
             if m:
                 action = m.group(1)
                 if action == "redo":
@@ -375,6 +386,27 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_json({"ok": True})
                     raise ValueError("accept or decline a candidate first")
                 room_id = str(data.get("id") or "")
+                if action == "fix-all":
+                    how = JOB.start("Fixing every flagged room (Claude + ComfyUI)", ["generate_rooms.py", "--fix"])
+                    return self.send_json({"ok": True, "queued": how == "queued"})
+                if action == "fix":
+                    ROOMS.get_room(room_id)
+                    how = JOB.start(f"Fixing {room_id} (Claude + ComfyUI)", ["generate_rooms.py", "--fix", room_id])
+                    return self.send_json({"ok": True, "queued": how == "queued"})
+                if action in ("use-fix", "discard-fix"):
+                    from pipeline import room_fix
+                    if action == "discard-fix":
+                        room_fix.discard_fix(room_id)
+                        return self.send_json({"ok": True})
+                    return self.send_json({"ok": True, "used_by": room_fix.use_fix(room_id)})
+                if action == "decor-ok":
+                    from pipeline import decor_check
+                    decor_check.mark_ok(room_id)
+                    return self.send_json({"ok": True})
+                if action == "decor-check":
+                    ROOMS.get_room(room_id)
+                    how = JOB.start(f"Decor check on {room_id}", ["generate_rooms.py", "--decor-check", room_id])
+                    return self.send_json({"ok": True, "queued": how == "queued"})
                 if action == "accept":
                     RR.accept_library_room(room_id)
                     return self.send_json({"ok": True})

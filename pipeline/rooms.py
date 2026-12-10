@@ -54,6 +54,8 @@ class Room:
     furniture: list[int] | None = None     # [x0, x1, top] of the furniture below the wall, room pixels
     reviewed: bool = False         # you accepted it on the review page's Rooms tab
     comment: str = ""              # what you want changed (review page); Claude works through these
+    decor_checked: bool = False    # Claude's decor check has looked at it (pipeline/decor_check.py)
+    decor_issue: str = ""          # what the decor check found wrong; the room is skipped while set
 
     @property
     def path(self) -> Path:
@@ -452,7 +454,7 @@ def choose_rooms(painting: Image.Image, cfg: dict, override: list[str] | None = 
     orientation = "portrait" if art.height > art.width else "landscape"
     usable = [r for r in rooms if r.placement(orientation) and r.path.exists()]
     notes = []
-    if override:
+    if override:                                   # chosen by hand: a flagged room is still allowed
         by_id = {r.id: r for r in usable}
         missing = [i for i in override if i not in by_id]
         if missing:
@@ -460,6 +462,7 @@ def choose_rooms(painting: Image.Image, cfg: dict, override: list[str] | None = 
         picked = [by_id[i] for i in override if i in by_id]
         return (picked[0] if picked else None), (picked[1] if len(picked) > 1 else None), notes
 
+    usable = [r for r in usable if not r.decor_issue]   # the decor check found distorted objects
     pal = palette(art, cfg["rooms"]["palette_colours"])
     ranked = sorted(usable, key=lambda r: palette_distance(pal, r.palette))
     hero = next((r for r in ranked if r.type in HERO_TYPES), None)

@@ -54,7 +54,9 @@
         1308
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "bedroom-olive-02",
@@ -110,7 +112,9 @@
         1248
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "bedroom-olive-03",
@@ -166,7 +170,9 @@
         1095
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-bedroom-01",
@@ -222,7 +228,9 @@
         1203
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-bedroom-02",
@@ -278,7 +286,9 @@
         1220
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-bedroom-03",
@@ -334,7 +344,9 @@
         1594
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-bedroom-04",
@@ -390,7 +402,9 @@
         1501
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-01",
@@ -441,7 +455,9 @@
         954
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-02",
@@ -497,7 +513,9 @@
         1481
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-03",
@@ -553,7 +571,9 @@
         1562
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-04",
@@ -604,7 +624,9 @@
         1139
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-05",
@@ -655,7 +677,9 @@
         1513
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-06",
@@ -711,7 +735,9 @@
         1678
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "hallway-sage-01",
@@ -762,7 +788,9 @@
         1476
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "hallway-sage-02",
@@ -813,7 +841,9 @@
         1030
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "hallway-sage-03",
@@ -864,7 +894,9 @@
         1550
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-01",
@@ -920,7 +952,9 @@
         1360
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-02",
@@ -971,7 +1005,9 @@
         1429
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-03",
@@ -1022,7 +1058,9 @@
         1558
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-04",
@@ -1073,7 +1111,9 @@
         1509
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-05",
@@ -1129,7 +1169,9 @@
         1445
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-06",
@@ -1185,7 +1227,9 @@
         1425
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "living-sage-07",
@@ -1241,7 +1285,9 @@
         1634
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-bedroom-01",
@@ -1297,7 +1343,9 @@
         1449
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-bedroom-02",
@@ -1353,7 +1401,9 @@
         1441
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-bedroom-03",
@@ -1409,7 +1459,9 @@
         1477
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-bedroom-04",
@@ -1465,7 +1517,9 @@
         1397
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-hallway-01",
@@ -1516,7 +1570,9 @@
         1638
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-hallway-02",
@@ -1572,7 +1628,9 @@
         1666
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-hallway-03",
@@ -1628,7 +1686,9 @@
         1525
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-living-01",
@@ -1684,7 +1744,9 @@
         1433
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-living-02",
@@ -1740,7 +1802,9 @@
         1509
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "nordic-living-03",
@@ -1796,7 +1860,9 @@
         1646
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "slate-living-01",
@@ -1843,7 +1909,9 @@
       "portrait": null,
       "furniture": null,
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "slate-living-02",
@@ -1899,7 +1967,9 @@
         1381
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "slate-living-03",
@@ -1955,7 +2025,9 @@
         1449
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "slate-office-01",
@@ -2011,7 +2083,9 @@
         1493
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "slate-office-02",
@@ -2067,7 +2141,9 @@
         1296
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-hallway-01",
@@ -2123,7 +2199,9 @@
         1509
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-hallway-02",
@@ -2179,7 +2257,9 @@
         1586
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-living-01",
@@ -2235,7 +2315,9 @@
         1582
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-living-02",
@@ -2291,7 +2373,9 @@
         1389
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-living-03",
@@ -2347,7 +2431,9 @@
         1465
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-living-04",
@@ -2403,7 +2489,9 @@
         1618
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-living-05",
@@ -2459,7 +2547,9 @@
         1554
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-office-02",
@@ -2515,7 +2605,9 @@
         1586
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "stone-office-03",
@@ -2566,7 +2658,9 @@
         1590
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-bedroom-01",
@@ -2622,7 +2716,9 @@
         1332
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-bedroom-02",
@@ -2669,7 +2765,9 @@
       "portrait": null,
       "furniture": null,
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-living-01",
@@ -2725,7 +2823,9 @@
         1421
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-living-02",
@@ -2772,7 +2872,9 @@
       "portrait": null,
       "furniture": null,
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-living-03",
@@ -2828,7 +2930,9 @@
         1453
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-living-04",
@@ -2884,7 +2988,9 @@
         1554
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     },
     {
       "id": "warm-living-05",
@@ -2940,7 +3046,9 @@
         1501
       ],
       "reviewed": true,
-      "comment": ""
+      "comment": "",
+      "decor_checked": true,
+      "decor_issue": ""
     }
   ]
 }

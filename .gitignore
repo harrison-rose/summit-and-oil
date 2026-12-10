@@ -29,6 +29,7 @@ tmp/
 Thumbs.db
 desktop.ini
 assets/rooms/candidates/
+assets/rooms/.fixes/
 
 # Etsy sign-in tokens (secret)
 .etsy-tokens.json

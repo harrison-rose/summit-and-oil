@@ -45,6 +45,10 @@ pre.log { background: var(--slate); color: #E9E4D8; padding: 12px 14px; border-r
 .thumbs img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 4px; cursor: zoom-in;
               border: 2px solid transparent; }
 .thumbs img.on { border-color: var(--ochre); }
+.thumbs .vid { position: relative; }
+.thumbs .vid video { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 4px; background: #222; cursor: pointer; display: block; }
+.thumbs .vid span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; color: white; background: rgba(0,0,0,.55);
+                    padding: 1px 6px; border-radius: 3px; pointer-events: none; }
 label { display: block; font-weight: 600; font-size: 13px; margin: 14px 0 4px; letter-spacing: .02em; }
 label .count { font-weight: 400; color: var(--grey); float: right; }
 label .count.over { color: var(--bad); font-weight: 600; }
@@ -127,7 +131,12 @@ details.section[open] > summary .sechead h2::before { content: "▾ "; }
 .room .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .room .row .btn { padding: 5px 11px; font-size: 13px; }
 .room .row .spacer { flex: 1; }
-.room textarea.comment { min-height: 0; font-size: 13px; }
+.room .fixbox { border: 1px solid #c9b48a; background: #fbf6ea; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+.beforeafter { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+.beforeafter figure { margin: 0; }
+.beforeafter img { width: 100%; display: block; border-radius: 4px; cursor: zoom-in; }
+.beforeafter figcaption { font-size: 11px; color: #777; text-align: center; }
+textarea.comment { min-height: 0; font-size: 13px; }
 .seg button { border-radius: 0; margin-left: -1px; }
 .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
 .seg button:last-child { border-radius: 0 6px 6px 0; }
@@ -287,7 +296,7 @@ function renderRooms() {
   if (adjusting || typing(box)) return;     // don't wipe a frame you're dragging or a comment you're typing
   box.replaceChildren();
   const R = S.rooms;
-  const keep = c => (roomFilter !== "changes" || (c.kind === "room" && c.comment)) && (!moodFilter || moodOf(c) === moodFilter);
+  const keep = c => (roomFilter !== "changes" || (c.kind === "room" && (c.comment || c.decor_issue))) && (!moodFilter || moodOf(c) === moodFilter);
   const todo = R.to_review.filter(keep), done = R.accepted.filter(keep);
   const moods = [...new Set([...R.to_review, ...R.accepted].map(moodOf).filter(Boolean))].sort();
   const pick = el("select", { onchange: () => { moodFilter = pick.value; renderRooms(); } },
@@ -300,6 +309,9 @@ function renderRooms() {
          `Needs changes (${R.needs_changes})`),
       pick),
     el("span", { class: "spacer" }),
+    R.needs_changes ? el("button", { class: "btn", title: "Claude finds each problem and ComfyUI repaints it; about 1-2 minutes a room. Each fix waits for you here.",
+      onclick: () => roomAction("fix-all", {}, r => (r.queued ? "Queued: " : "") + "fixing every flagged room (see the log below)") },
+      `Fix all flagged (${R.needs_changes})`) : null,
     el("span", { class: "muted small" }, "Accept the rooms you like, decline the rest. Drag a frame to fix it, or leave a comment for Claude.")));
   box.append(
     section("TO REVIEW", todo.length, el("div", { class: "rgrid" }, todo.map(roomCard)),
@@ -335,6 +347,28 @@ function roomCard(c) {
     delete commentDraft[c.id]; } }, c.comment ? "Update comment" : "Save comment");
 
   const warn = v && v.checks.length ? el("div", { class: "warn" }, "⚠ " + v.checks.join("; ")) : null;
+  const fixBtn = (c.decor_issue || c.comment) && !c.fix ? el("button", { class: "btn primary", style: "padding:2px 9px;font-size:12px",
+    title: "Claude finds the problem and ComfyUI repaints it (about 1-2 minutes). You see before and after, then choose.",
+    onclick: () => roomAction("fix", { id: c.id }, r => (r.queued ? "Queued: " : "") + `fixing ${c.id} (see the log below)`) }, "Fix it") : null;
+  const fix = c.fix ? el("div", { class: "fixbox" },
+    el("div", {}, el("b", {}, c.fix.status === "cannot" ? "Fix not possible: " : "Fix ready: "), c.fix.note),
+    c.fix.after ? el("div", { class: "beforeafter" },
+      el("figure", {}, el("img", { src: c.fix.before, loading: "lazy", onclick: () => zoom(c.fix.before) }), el("figcaption", {}, "Before")),
+      el("figure", {}, el("img", { src: c.fix.after, loading: "lazy", onclick: () => zoom(c.fix.after) }), el("figcaption", {}, "After"))) : null,
+    el("div", { class: "row" },
+      c.fix.after ? el("button", { class: "btn primary", onclick: () => roomAction("use-fix", { id: c.id },
+        r => `${c.id} fixed` + (r.used_by && r.used_by.length ? `. Design ${r.used_by.join(", ")} uses it: press Redo them to update their photos.` : "")) }, "Use fix") : null,
+      el("button", { class: "btn", onclick: () => roomAction("discard-fix", { id: c.id }, "Fix discarded") }, "Discard"),
+      c.fix.after ? el("button", { class: "btn", title: "Discard this and try again with fresh boxes",
+        onclick: async () => { await roomAction("discard-fix", { id: c.id }); roomAction("fix", { id: c.id }, `fixing ${c.id} again`); } }, "Try again") : null))
+    : null;
+  const decor = c.decor_issue ? el("div", { class: "warn" },
+    el("b", {}, "Decor check: "), c.decor_issue, " Not used for listings until fixed. ", fixBtn, " ",
+    el("button", { class: "btn", style: "padding:2px 9px;font-size:12px", title: "The check is wrong, or you've fixed it: use this room again",
+                   onclick: () => roomAction("decor-ok", { id: c.id }, `${c.id} marked OK: used for listings again`) }, "Mark OK"), " ",
+    el("button", { class: "btn", style: "padding:2px 9px;font-size:12px", title: "Ask Claude to look again (about 15 seconds)",
+                   onclick: () => roomAction("decor-check", { id: c.id }, `Checking ${c.id} again (see the log below)`) }, "Check again"))
+    : (c.decor_checked ? null : el("div", { class: "small muted" }, "Decor not checked yet."));
   const used = c.used_by.length ? el("div", { class: "small muted" }, `Used by design ${c.used_by.join(", ")}  `,
     el("button", { class: "btn", style: "padding:2px 9px;font-size:12px", title: "Rebuild their listing images, video and pins with this room as it is now",
                    onclick: () => roomAction("redo", { numbers: c.used_by }, `Rebuilding ${c.used_by.join(", ")} (see the log below)`) }, "Redo them")) : null;
@@ -351,13 +385,13 @@ function roomCard(c) {
       roomAction("decline", { id: c.id }, r => `${c.id} declined` + (r.used_by && r.used_by.length ? `. Redo ${r.used_by.join(", ")} to give them a new room.` : ""));
     } }, "Decline"));
 
-  return el("div", { class: "room" + (c.comment ? " flag" : "") }, stage,
+  return el("div", { class: "room" + (c.comment || c.decor_issue ? " flag" : "") }, stage,
     el("div", { class: "body" },
       el("div", { class: "title" }, el("b", {}, c.id), el("span", { class: "chip" }, c.type),
         el("span", { class: "chip" }, MOODS[c.mood] || c.mood),
         el("span", { class: "swatches" }, c.palette.map(p => el("i", { style: `background:rgb(${p.join(",")})` }))),
-        c.comment ? el("span", { class: "chip flag" }, "Needs changes") : null),
-      seg, warn, used, actions, el("div", { class: "row" }, comment, saveComment)));
+        (c.comment || c.decor_issue) ? el("span", { class: "chip flag" }, "Needs changes") : null),
+      seg, decor, fix, warn, used, actions, el("div", { class: "row" }, comment, saveComment, c.decor_issue ? null : fixBtn)));
 }
 
 function candidateRoomCard(c) {
@@ -448,6 +482,11 @@ function listingCard(L) {
     t.onclick = () => zoom(src);
     return t;
   }));
+  if (L.video) thumbs.append(el("div", { class: "vid", title: L.video_on_etsy ? "Listing video (on Etsy)" : "Listing video: sent to Etsy with the photos" },
+    el("video", { src: L.video, muted: "", loop: "", playsinline: "", preload: "metadata", onloadstart: ev => { ev.target.muted = true; },
+                  onmouseenter: ev => ev.target.play(), onmouseleave: ev => ev.target.pause(),
+                  onclick: ev => { const v = ev.target; v.controls = true; v.muted = false; v.play(); } }),
+    el("span", {}, L.video_on_etsy ? "▶ video · on Etsy" : "▶ video")));
 
   const titleCount = el("span", { class: "count" });
   const title = el("textarea", { class: "title", rows: 2 }, e.title);

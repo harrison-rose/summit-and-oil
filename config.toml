@@ -35,6 +35,7 @@ mount_mm = 0         # 0 = no mount, print runs edge to edge
 frame_size = "A2"        # rooms show the print framed at this size (sets moulding scale)
 palette_colours = 5      # k-means colours stored per room
 upscale_model = "ultrasharp-4x"   # for room photos: high-fidelity invents a crazed texture on plain walls
+decor_check = true        # Claude checks each newly accepted room for distorted objects (generate_rooms.py --decor-check)
 # typical width of the furniture under the frame, used to size the frame realistically
 furniture_width_cm = { living = 170, bedroom = 160, hallway = 110, office = 140, other = 150 }
 fallback_wall_width_cm = 320   # when no furniture is found: assumed width of the whole image
@@ -146,6 +147,7 @@ timeout_s = 300
 [etsy]
 send_on_approve = true     # Approve on the review page sends the listing to Etsy (once etsy_setup.py has run)
 publish = false            # false = create drafts you publish yourself on Etsy; true = publish straight away
+upload_video = true        # send listing-images/video-etsy.mp4 with the photos (one video a listing, 5-15 s)
 who_made = "i_did"
 max_photos = 20            # Etsy API: a listing "can include up to 20 images" (createDraftListing image_ids, Dec 2026)
 keep_free_photos = 1       # always leave this many free, for a real photo of a test print

@@ -66,7 +66,7 @@ def ranked(art: Image.Image, rooms: list[R.Room], types: tuple[str, ...], uses: 
     penalty = cfg["room_choice"]["variety_penalty"]
     out = []
     for r in rooms:
-        if r.type in types and r.placement(orientation) and r.path.exists():
+        if r.type in types and r.placement(orientation) and r.path.exists() and not r.decor_issue:
             dist = R.palette_distance(pal, r.palette)
             out.append((dist + penalty * uses[r.id], dist, r))
     return sorted(out, key=lambda t: t[0])

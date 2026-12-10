@@ -119,6 +119,7 @@ def library_card(room: R.Room, painting: Image.Image | None, cfg: dict) -> dict:
                         "checks": R.check_placement(p, size, cfg, room.furniture, room.type)}
     return {"kind": "room", "id": room.id, "type": room.type, "mood": room.tags[0] if room.tags else "",
             "tags": room.tags, "palette": room.palette, "reviewed": room.reviewed, "comment": room.comment,
+            "decor_checked": room.decor_checked, "decor_issue": room.decor_issue, "fix": fix_card(room.id),
             "size": list(size), "room_image": _url(room_image(room)), "views": views,
             "used_by": designs_using(room.id)}
 
@@ -153,13 +154,35 @@ def recipe_moods() -> dict[str, str]:
     return {r["id"]: (r.get("tags") or [""])[0] for r in data.get("recipe", [])}
 
 
+def recipe_prompts() -> dict[str, str]:
+    """recipe id -> its prompt, from room-prompts.toml."""
+    try:
+        data = tomllib.loads((R.ROOMS_DIR / "room-prompts.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    return {r["id"]: r.get("prompt", "") for r in data.get("recipe", [])}
+
+
+def fix_card(room_id: str) -> dict | None:
+    """The fix waiting for you on this room (before/after previews), or None."""
+    from pipeline import room_fix
+    info = room_fix.pending(room_id)
+    if not info:
+        return None
+    paths = room_fix.fix_paths(room_id)
+    return {"status": info.get("status", ""), "note": info.get("note", ""),
+            "before": _url(paths["before"]) if paths["before"].exists() else None,
+            "after": _url(paths["after"]) if paths["after"].exists() else None}
+
+
 def rooms_state(cfg: dict | None = None) -> dict:
     cfg = cfg or load_config()
     painting = sample_painting()
     library = [library_card(r, painting, cfg) for r in R.load_rooms() if r.path.exists()]
     return {"to_review": [c for c in library if not c["reviewed"]] + leftover_candidates(),
             "accepted": [c for c in library if c["reviewed"]],
-            "needs_changes": sum(1 for c in library if c["comment"]), "recipe_moods": recipe_moods()}
+            "needs_changes": sum(1 for c in library if c["comment"] or c["decor_issue"]),
+            "recipe_moods": recipe_moods()}
 
 
 # ---------- actions ----------

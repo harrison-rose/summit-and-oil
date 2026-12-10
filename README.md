@@ -176,7 +176,7 @@ Other options: `--count 6` for more versions, `--portrait` for tall theme painti
    Your browser opens on the **Listings** tab. Every tab has a **TO REVIEW** section at the top and a folded **ACCEPTED** section below it, which you open by clicking its heading. The tabs are **Rooms**, **Paintings** and **Listings**, and the number on each is how many items are waiting.
 
    Under TO REVIEW, each new design shows its 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
-   - **Approve** marks the design approved and, once Etsy is connected (see [Etsy](#etsy)), sends it to Etsy as a draft: the title, tags and description, the 9 images in order, and the 12 size and frame options with your prices. Progress shows at the bottom of the page, and the design's card then links to the draft. Approve is refused while anything breaks the rules.
+   - **Approve** marks the design approved and, once Etsy is connected (see [Etsy](#etsy)), sends it to Etsy as a draft: the title, tags and description, the 9 images in order, the listing video, and the 12 size and frame options with your prices. Progress shows at the bottom of the page, and the design's card then links to the draft. Approve is refused while anything breaks the rules.
    - **Save text** keeps your edits without approving.
    - **Rewrite with Claude** writes the text again (about 15 seconds).
    - **Decline** deletes the design:
@@ -229,7 +229,14 @@ The 9 listing images: 01 close hero (the thumbnail), 02 room view, 03 second roo
 3. **7–10 s:** crossfades between the black, white and oak frames.
 4. **10–11 s:** the Summit & Oil logo on cream.
 
-The painting is only ever scaled, never stretched or recoloured. A video takes about 13 seconds. Upload it in Shop Manager as the listing's video; `send_to_etsy.py` sends photos only. To skip it, add `--no-video`. To remake it for existing designs, for example after changing rooms or the finish:
+The painting is only ever scaled, never stretched or recoloured. A video takes about 13 seconds.
+
+On the review page, the video plays as the last tile beside a listing's photos: hover to play it, or click for sound and controls. **Approve** sends it to Etsy with the photos, as the listing's video. The tile then says "on Etsy".
+- Etsy allows one video a listing, 5–15 seconds long, and 10 uploads a listing a day.
+- To add the video to a draft that's already on Etsy, run `.venv\Scripts\python send_to_etsy.py 001`. It skips everything already sent and uploads only the video.
+- To stop sending videos, set `[etsy] upload_video = false` in `config.toml`.
+
+To skip making the video, add `--no-video`. To remake it for existing designs, for example after changing rooms or the finish:
 ```
 .venv\Scripts\python process.py --media 001,012
 ```
@@ -336,6 +343,30 @@ Every room in the library is a card on the **Rooms** tab. It shows the room with
 - **Used by design 001 · Redo them** appears when existing designs use the room. After you fix or decline it, this button rebuilds their listing images, video and pins.
 
 To see one mood at a time, pick it from the mood drop-down.
+
+### Decor check (distorted objects)
+
+The room model draws walls and furniture well, but small objects such as bowls, vases, pots and ornaments often come out melted or merged. Listing photos 01–03 enlarge them, so Claude checks every room for this:
+- It looks at the room as the listings show it: the close hero shot and the room view, the widest any listing photo, video or pin goes. It ignores the print, and parts of the room no listing shows, such as the ceiling.
+- A room with a problem gets a **Decor check** note on its card, saying what's wrong and where, and shows under **Needs changes**. Room choice skips it until it's fixed.
+- New rooms are checked automatically when you accept them (about 15 seconds). To check by hand:
+  ```
+  .venv\Scripts\python generate_rooms.py --decor-check
+  ```
+  With no room named, it checks rooms not checked yet. Add `all` to check every room again, or name rooms, e.g. `--decor-check slate-living-03,slate-office-01`.
+- **Fixing a flagged room:** press **Fix it** on the card, or **Fix all flagged** at the top of the Rooms tab. Each room takes about 1–2 minutes, free on this PC.
+  1. Claude marks a box around each problem and says what should be there instead, for example "bare sideboard top and plain wall" or "clean white pillow corner".
+  2. ComfyUI repaints only those boxes. The rest of the room is untouched.
+  3. The decor check looks at the result, and tries once more if it still fails.
+  4. The card shows **Before** and **After**. Click either to see it large.
+     - **Use fix** replaces the room and uses it for listings again. The old image is kept in `assets\rooms\originals\`.
+     - **Discard** throws the fix away. **Try again** makes a fresh attempt.
+     - If a design already uses the room, press **Redo them** afterwards to update its photos.
+- Some problems can't be painted out, for example when they cover a whole wall. The card then says so: **Decline** the room, or press **Mark OK** if you can live with it.
+- A comment you type on a room is used too. Write "remove the plant", save the comment, then press **Fix it**.
+- **Mark OK** means you disagree with the check, and **Check again** re-runs the check without changing anything.
+- From the command line, `.venv\Scripts\python generate_rooms.py --fix` fixes every flagged room, or name rooms, e.g. `--fix cabin-bedroom-01`.
+- Turn off the automatic check with `[rooms] decor_check = false` in `config.toml`.
 
 There are recipes for six colour moods, each matched to a kind of painting:
 

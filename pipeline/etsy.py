@@ -334,6 +334,15 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
         progress["images_done"] = sorted(done)
         save()
 
+    video = design / "listing-images" / "video-etsy.mp4"
+    if cfg["etsy"].get("upload_video", True) and video.exists() and not progress.get("video_id"):
+        # Etsy allows one video a listing (5-15 s, up to 100 MB) and 10 uploads a listing a day
+        log(f"  uploading the video ({video.stat().st_size / 1e6:.1f} MB) ...")
+        uploaded = api.call("POST", f"/v3/application/shops/{sid}/listings/{lid}/videos",
+                            form={"name": f"{design.name}.mp4"}, files={"video": video})
+        progress["video_id"] = uploaded.get("video_id", True)
+        save()
+
     if not progress.get("inventory_done"):
         log("  setting sizes, frames and prices ...")
         api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg))

@@ -277,6 +277,30 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - Made for 001 and 012, and checked frame by frame on contact sheets.
    - A ghosted logo over the painting was replaced by a dip to cream.
 
+21. **Done.** The listing video goes to Etsy with the photos.
+   - **Upload:** `etsy.send_design` uploads `video-etsy.mp4` after the images: `uploadListingVideo`, `POST /v3/application/shops/{shop_id}/listings/{listing_id}/videos`, a multipart `video` file plus `name`, the `listings_w` scope already granted.
+   - **Limits and settings:** Etsy allows one video a listing and 10 uploads a listing a day. Off with `[etsy] upload_video = false`.
+   - **Progress:** the result is recorded as `video_id` in `etsy.json`. Running `send_to_etsy.py NNN` on an existing draft skips the sent images and inventory and uploads only the video.
+   - **Review page:** the video plays as the last thumbnail on each listing card, marked "on Etsy" once sent. `/file/` now serves `.mp4`.
+   - **Source:** the endpoint details come from Etsy's published OpenAPI spec (`etsy.com/openapi/generated/oas/3.0.0.json`, Dec 2026).
+   - **Tested:** the page serves and lists the videos. The real upload hasn't run yet; the first `send_to_etsy.py 13` is the test.
+20. **Done.** The decor check (`pipeline/decor_check.py`) and object erasing (`pipeline/room_fix.py`).
+   - **Why:** 013's photo 02 showed a melted bowl, which the room model drew badly and the room view enlarged.
+   - **Decor check:**
+     - Claude reads each room rendered as photos 01 and 02/03 show it (the widest view anything uses: the video stops at 50% and pins are closer) and flags distorted objects, ignoring the print. A first run that also showed the whole room flagged 36 of 54 rooms, many for ceilings nobody sees, so the whole-room view was dropped.
+     - Results are stored as `decor_checked` and `decor_issue` in `rooms.json`. Room choice (`room_choice.ranked`, `rooms.choose_rooms`) skips flagged rooms; a hand-picked `--rooms` override still works.
+     - It runs after every accepted room (`[rooms] decor_check`) and on demand with `generate_rooms.py --decor-check`.
+     - On the Rooms tab, flagged rooms show the problem under Needs changes, with **Mark OK** and **Check again**.
+   - **Fixing** (`pipeline/room_fix.py`, the **Fix it** and **Fix all flagged** buttons, `generate_rooms.py --fix`):
+     1. **Locate:** Claude reads the room with a labelled 10% grid and the print's spot marked, plus the decor issue and your comment. It returns a box around each bad object (grown by 12%) and what should be there instead, or says the problem can't be fixed by repainting.
+     2. **Repaint:** each box is wiped (OpenCV), repainted with RealVisXL at denoise 0.8 through the `painting_inpaint` workflow (the negative prompt drops any word the replacement asks for), and pasted back with a soft edge.
+     3. **Re-check:** the decor check runs on the result, with one retry on a new seed.
+     4. **You choose:** the result waits in `assets/rooms/.fixes/` (gitignored) with before/after previews. **Use fix** keeps the old image as `originals/<id>-before-fix-<time>.png`, replaces the room, rebuilds its previews and clears the issue if the fix passed. **Discard** and **Try again** throw the fix away.
+     - The first manual erase on `slate-living-03` is kept as `originals/slate-living-03-before-erase.png`.
+   - **Tested:**
+     - The check flagged the original `slate-living-03` (melted bowl) and `slate-office-01` (chair base, pot rim).
+     - The bowl and urn were erased from `slate-living-03`; 013 was rebuilt in the same rooms.
+     - One erase seed painted in a new bowl. Use seed 7, or try another and look.
 19. **Done.** The review page split into TO REVIEW and ACCEPTED on every tab, with a new **Rooms** tab (`pipeline/room_review.py`).
    - **Rooms:** accept, decline, **Fix frame** (drag to move, corner to resize, A ratio kept, saved to `rooms.json` with the size check), a comment for Claude (`comment` field, Needs changes filter), and **Redo them** for designs using the room.
    - **Room review state:** stored as `reviewed` in `rooms.json`. Candidates accepted on the page use `generate_rooms.py --accept ... --reviewed`.
