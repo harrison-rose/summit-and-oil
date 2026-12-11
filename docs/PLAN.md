@@ -290,6 +290,11 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - **Return policy:** `[etsy.shop] return_policy_id` was 0 because the shop's 14-day policy was made after `etsy_setup.py` ran, so 013 went up without one. It's now set in `config.toml`.
    - **Category:** Digital Prints is right. Etsy shows it as "Digital Prints (Physical)": physical prints of digital art. Downloads are a separate item type.
    - **Tested:** run on 001, 012 and 013. Read back from Etsy, the title, description and tags match `listing.md`, the return policy is set on all three, and photos 1-2 match the local files.
+23. **Done.** Approved designs that never reached Etsy are sent when the review page starts.
+   - **Why:** sends wait in the review page's in-memory queue. Closing the page after approving 014-018 sent 014 and 015 and silently dropped 016-018, which stayed `approved`.
+   - **Resume:** `review.resume_unsent` queues every design whose status is still `approved` (when `send_on_approve` is on and Etsy is set up), at startup and from `POST /api/resume-sends`. `etsy.json` makes a half-sent design carry on instead of duplicating.
+   - **Banner:** the Listings tab shows "N approved, waiting to send" while the queue runs, and "N approved but not sent" with a **Send now** button when nothing is running.
+   - **Tested:** the resume logic with a stand-in index and queue (only `approved` rows are queued, and nothing when `send_on_approve` is off). The page JavaScript parses, and the banner renders in Chrome.
 20. **Done.** The decor check (`pipeline/decor_check.py`) and object erasing (`pipeline/room_fix.py`).
    - **Why:** 013's photo 02 showed a melted bowl, which the room model drew badly and the room view enlarged.
    - **Decor check:**

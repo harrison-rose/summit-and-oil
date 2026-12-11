@@ -177,6 +177,7 @@ Other options: `--count 6` for more versions, `--portrait` for tall theme painti
 
    Under TO REVIEW, each new design shows its 9 images (click one to enlarge) and its title, tags and description. Edit the text in the page if you like; it's checked as you type. Then:
    - **Approve** marks the design approved and, once Etsy is connected (see [Etsy](#etsy)), sends it to Etsy as a draft: the title, tags and description, the 9 images in order, the listing video, and the 12 size and frame options with your prices. Progress shows at the bottom of the page, and the design's card then links to the draft. Approve is refused while anything breaks the rules.
+   - Approving several in a row queues the sends, which go to Etsy one at a time. Keep the review page open until they're all sent: a banner at the top of Listings says how many are waiting. If the page is closed first, nothing is lost. Approved designs that didn't reach Etsy are sent automatically the next time the review page starts, or straight away with the banner's **Send now** button. A half-sent design carries on from where it stopped instead of becoming a second listing.
    - **Save text** keeps your edits without approving.
    - **Rewrite with Claude** writes the text again (about 15 seconds).
    - **Decline** deletes the design:

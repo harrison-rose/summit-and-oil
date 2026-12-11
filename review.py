@@ -108,6 +108,18 @@ class Job:
 JOB = Job()
 
 
+def resume_unsent(cfg: dict) -> list[str]:
+    """Queue every design that was approved but never reached Etsy (status still 'approved'), for example
+    because the review page was closed while its sends were queued. Sending carries on from where it
+    stopped (designs/NNN/etsy.json), so a half-sent design never becomes a second listing."""
+    if not cfg["etsy"]["send_on_approve"] or etsy_ready(cfg):
+        return []
+    waiting = [r["number"] for r in IX.read_rows(DESIGNS) if r["status"] == "approved"]
+    for number in waiting:
+        JOB.start(f"Sending design {number} to Etsy", ["send_to_etsy.py", number])
+    return waiting
+
+
 # ---------- reading the queues ----------
 
 def _etsy_progress(design: Path) -> dict:
@@ -362,6 +374,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/paint-photos":
                 JOB.start("Painting your photos", ["generate_paintings.py", "--photos"])
                 return self.send_json({"ok": True, "error": None})
+            if path == "/api/resume-sends":
+                return self.send_json({"ok": True, "numbers": resume_unsent(load_config())})
             if path == "/api/process":
                 JOB.start("Processing the inbox", ["process.py"]); ok = True
                 return self.send_json({"ok": ok, "error": None})
@@ -442,6 +456,10 @@ def main() -> int:
         return 1
     url = f"http://127.0.0.1:{args.port}/"
     print(f"Review page: {url}\nLeave this window open while you review. Stop with Ctrl+C.")
+    resumed = resume_unsent(load_config())
+    if resumed:
+        print(f"Resuming {len(resumed)} approved design{'s' if len(resumed) > 1 else ''} that weren't sent to Etsy: "
+              f"{', '.join(resumed)}. Keep this window open until they're sent.")
     if not args.no_open:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:

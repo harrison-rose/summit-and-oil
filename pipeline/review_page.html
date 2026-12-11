@@ -33,6 +33,8 @@ button.primary:hover { background: #33434A; }
 button.danger { border-color: var(--bad); color: var(--bad); }
 button:disabled { opacity: .45; cursor: default; }
 .job { margin-left: auto; font-size: 13px; display: flex; align-items: center; gap: 12px; }
+.banner { background: #fff4dc; border: 1px solid var(--ochre); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px;
+          display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; }
 .job .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ochre); animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { opacity: .25; } }
 pre.log { background: var(--slate); color: #E9E4D8; padding: 12px 14px; border-radius: 6px; max-height: 260px;
@@ -464,6 +466,18 @@ function renderListings() {
   box.replaceChildren();
   const todo = S.listings.filter(L => L.status === "processed");
   const done = S.listings.filter(L => L.status !== "processed");
+  const unsent = S.listings.filter(L => L.status === "approved").map(L => L.number);
+  if (unsent.length) {
+    const names = unsent.join(", ");
+    box.append(S.job.running
+      ? el("div", { class: "banner" }, `${unsent.length} approved, waiting to send to Etsy (${names}): keep this window open until they're sent.`)
+      : el("div", { class: "banner" }, `${unsent.length} approved but not sent to Etsy (${names}). `,
+          el("button", { class: "btn primary", onclick: async () => {
+            let r; try { r = await post("/api/resume-sends"); } catch (e) { return toast(e.message, true); }
+            toast(r.numbers && r.numbers.length ? `Sending ${r.numbers.join(", ")} to Etsy (see the log below)` : "Etsy isn't set up, or sending on Approve is off");
+            load();
+          } }, "Send now")));
+  }
   box.append(
     section("TO REVIEW", todo.length, todo.map(listingCard), {
       empty: S.inbox.length ? "Nothing to review. There are paintings in the inbox: press Process inbox at the top."
