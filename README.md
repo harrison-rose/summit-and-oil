@@ -254,7 +254,15 @@ Every new design also gets a `pinterest\` folder:
   - One suggested board from `[pinterest] boards`: Mountain Wall Art, Alpine Art Prints, Cabin Decor, Landscape Oil Painting Prints, Living Room Wall Art or Nature Lover Gifts.
   - No prices, no "hand-painted", and no real place names unless the photo's location is recorded.
 
-Paste the title and description into Pinterest when you pin, and link the pin to the live Etsy listing. To skip pins, add `--no-pins`. To remake them, with the video, for existing designs, run `--media 001,012`.
+Paste the title and description into Pinterest when you pin, and link the pin to the live Etsy listing.
+
+To post from another device (a laptop or your phone), gather the pins in one place:
+```
+.venv\Scripts\python export_pins.py
+```
+It copies both pins of every listed design not exported before into `Downloads\summit-and-oil-pins-YYYY-MM-DD\` and makes a `.zip` of that folder. It also writes a `PINS.md` with each design's pin title, description, board and the live Etsy link for both pins. Drafts are skipped, because a pin must link to a page buyers can open. Exported designs are remembered, so the next run gives only new ones. To export particular designs again, name them (`export_pins.py 014 16`); for every listed design, add `--all`.
+
+To skip pins, add `--no-pins`. To remake them, with the video, for existing designs, run `--media 001,012`.
 
 **Gallery wall.** This shows three of your approved designs (approved, draft or listed) together in a living room:
 ```

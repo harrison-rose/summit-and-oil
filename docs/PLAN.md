@@ -299,6 +299,10 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - **Finding:** `quantity_on_property` is empty, so Etsy keeps one stock pool for the whole listing, not one per option. Read back from a live listing, the listing quantity was 10, so any 10 prints would have sold it out.
    - **Change:** `[etsy] quantity_per_option = 999` (Etsy's maximum), and createDraftListing now sends that number instead of multiplying it by 12. `etsy.set_stock` PUTs only the inventory (options, prices, stock).
    - **Tested:** run on all 13 listings (001, 012-023). Read back from Etsy, each has quantity 999, 12 options and the six prices £18-£79.
+25. **Done.** `export_pins.py` gathers pins for posting from another device.
+   - **Output:** `Downloads\summit-and-oil-pins-YYYY-MM-DD\` with `NNN-name-room.jpg` and `NNN-name-artwork.jpg` per design, a `PINS.md` (title, description, board, live Etsy link), and a `.zip` of the folder.
+   - **Which designs:** listed or printshrimp designs not exported before (remembered in `designs/_pins-exported.json`), named designs, or `--all`. Drafts are skipped, because a pin must link to a live listing. A second run on the same day adds to that day's `PINS.md`; re-exporting a design replaces its section.
+   - **Tested:** draft 015 was skipped. The 8 live designs gave 16 pins and 8 sections. A repeat run exported nothing new. Re-exporting 014 kept 8 sections, and the text has no place names.
 20. **Done.** The decor check (`pipeline/decor_check.py`) and object erasing (`pipeline/room_fix.py`).
    - **Why:** 013's photo 02 showed a melted bowl, which the room model drew badly and the room view enlarged.
    - **Decor check:**
