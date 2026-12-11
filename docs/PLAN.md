@@ -283,7 +283,13 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - **Progress:** the result is recorded as `video_id` in `etsy.json`. Running `send_to_etsy.py NNN` on an existing draft skips the sent images and inventory and uploads only the video.
    - **Review page:** the video plays as the last thumbnail on each listing card, marked "on Etsy" once sent. `/file/` now serves `.mp4`.
    - **Source:** the endpoint details come from Etsy's published OpenAPI spec (`etsy.com/openapi/generated/oas/3.0.0.json`, Dec 2026).
-   - **Tested:** the page serves and lists the videos. The real upload hasn't run yet; the first `send_to_etsy.py 13` is the test.
+   - **Tested:** the videos are live on the 001, 012 and 013 drafts.
+22. **Done.** `send_to_etsy.py --update NNN ...` brings existing listings up to date with their design folders.
+   - **What it sends:** updateListing (PATCH) with title, description, tags, category, shipping profile, production partner and return policy. Etsy refuses `who_made`/`when_made` unless `is_supply` is sent with them. Then the 9 images re-uploaded with `overwrite` at ranks 1-9, and the inventory. The video is kept, and the listing state is never changed.
+   - **Note:** Etsy keeps an overwritten image's id and creation date, so check a replacement by comparing pixels, not dates.
+   - **Return policy:** `[etsy.shop] return_policy_id` was 0 because the shop's 14-day policy was made after `etsy_setup.py` ran, so 013 went up without one. It's now set in `config.toml`.
+   - **Category:** Digital Prints is right. Etsy shows it as "Digital Prints (Physical)": physical prints of digital art. Downloads are a separate item type.
+   - **Tested:** run on 001, 012 and 013. Read back from Etsy, the title, description and tags match `listing.md`, the return policy is set on all three, and photos 1-2 match the local files.
 20. **Done.** The decor check (`pipeline/decor_check.py`) and object erasing (`pipeline/room_fix.py`).
    - **Why:** 013's photo 02 showed a melted bowl, which the room model drew badly and the room view enlarged.
    - **Decor check:**

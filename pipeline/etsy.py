@@ -357,3 +357,50 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
     progress["url"] = (f"https://www.etsy.com/listing/{lid}" if progress.get("published") else editor_url(lid))
     save()
     return progress
+
+
+def update_design(design: Path, cfg: dict, log=print) -> dict:
+    """Bring an existing Etsy listing up to date with the design folder: title, description, tags,
+    category and profiles, the 9 photos (replaced in place, same order) and the sizes and prices.
+    The video is kept. Works on drafts and live listings; it never publishes or unpublishes."""
+    missing = is_ready(cfg)
+    if missing:
+        raise EtsyError(missing)
+    progress_path = design / "etsy.json"
+    progress = json.loads(progress_path.read_text(encoding="utf-8")) if progress_path.exists() else {}
+    lid = progress.get("listing_id")
+    if not lid:
+        raise EtsyError("this design isn't on Etsy yet: Approve it (or send it) first")
+    listing = parse((design / "listing.md").read_text(encoding="utf-8"))
+    images = sorted((design / "listing-images").glob("*.jpg"))
+    if len(images) != 9:
+        raise EtsyError(f"expected 9 listing images, found {len(images)}")
+    shop = cfg["etsy"]["shop"]
+    sid = shop["shop_id"]
+    api = Etsy(cfg)
+
+    log("  updating the title, description, tags and settings ...")
+    form = {
+        "title": listing["title"], "description": listing["description"], "tags": ",".join(listing["tags"]),
+        "taxonomy_id": shop["taxonomy_id"], "who_made": cfg["etsy"]["who_made"], "when_made": cfg["etsy"]["when_made"],
+        "is_supply": "false",  # Etsy wants who_made, when_made and is_supply together
+        "shipping_profile_id": shop["shipping_profile_id"],
+    }
+    if shop.get("production_partner_id"):
+        form["production_partner_ids"] = shop["production_partner_id"]
+    if shop.get("return_policy_id"):
+        form["return_policy_id"] = shop["return_policy_id"]
+    api.call("PATCH", f"/v3/application/shops/{sid}/listings/{lid}", form=form)
+
+    for rank, img in enumerate(images, 1):
+        log(f"  replacing image {rank} of {len(images)} ({img.name}) ...")
+        alt = f"{listing['title'][:400]} - {img.stem.split('-', 1)[-1].replace('-', ' ')}"
+        api.call("POST", f"/v3/application/shops/{sid}/listings/{lid}/images",
+                 form={"rank": rank, "overwrite": "true", "alt_text": alt}, files={"image": img})
+
+    log("  setting sizes, frames and prices ...")
+    api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg))
+    progress.update(images_done=list(range(1, len(images) + 1)), inventory_done=True,
+                    updated=time.strftime("%Y-%m-%dT%H:%M:%S"))
+    progress_path.write_text(json.dumps(progress, indent=2), encoding="utf-8")
+    return progress

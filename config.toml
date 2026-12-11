@@ -168,9 +168,9 @@ processing_profile_id = 1538135895558
 processing_profile = "made_to_order, None-None days"
 production_partner_id = 5908101
 production_partner = "PrintShrimp"
-return_policy_id = 0
+return_policy_id = 1541679009603   # 14-day returns, set in Shop Manager after setup ran
 taxonomy_id = 2078
-category = "Art & Collectibles > Prints > Digital Prints"
+category = "Art & Collectibles > Prints > Digital Prints"   # shown on Etsy as "Digital Prints (Physical)": prints of digital art
 
 [paintings]
 checkpoint = "sd_xl_base_1.0.safetensors"            # SDXL 1.0 base, licence CreativeML Open RAIL++-M

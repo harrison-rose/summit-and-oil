@@ -434,7 +434,15 @@ After that, **Approve** on the review page sends each listing as a draft. You ca
 ```
 .venv\Scripts\python send_to_etsy.py 001
 ```
-If sending stops part-way (no internet, an Etsy error), approve or send again: it carries on from where it stopped and never makes a second listing. The sign-in lasts 90 days from your last send; if it runs out, run `etsy_setup.py` again.
+If sending stops part-way (no internet, an Etsy error), approve or send again: it carries on from where it stopped and never makes a second listing.
+
+To bring listings already on Etsy (drafts or live) up to date after you change a design, for example after `process.py --redo`, a new finish or edited text, run:
+```
+.venv\Scripts\python send_to_etsy.py --update 001 12 13
+```
+It re-sends the title, description, tags, category, return policy and prices, and replaces the 9 photos in place, keeping their order. The video is kept. It never publishes or unpublishes anything.
+
+The sign-in lasts 90 days from your last send; if it runs out, run `etsy_setup.py` again.
 
 ### Etsy API terms
 

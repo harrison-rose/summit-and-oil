@@ -1,6 +1,11 @@
 """Send an approved design to Etsy as a draft listing (the review page's Approve runs this).
 
     python send_to_etsy.py 001
+    python send_to_etsy.py --update 001 12 13
+
+--update brings listings already on Etsy (draft or live) up to date with their design folders:
+title, description, tags, category, return policy, the 9 photos (replaced in place) and prices.
+The video is kept, and it never publishes or unpublishes a listing.
 
 Creates the listing (title, tags, description, shipping and processing profiles, production
 partner), uploads the 9 images in order, and sets the 12 size and frame options with the prices
@@ -12,13 +17,41 @@ import sys
 
 from pipeline import index as IX
 from pipeline import load_config
-from pipeline.etsy import EtsyError, send_design
+from pipeline.etsy import EtsyError, send_design, update_design
 from pipeline.listing_text import check, source_type_for
 
 DESIGNS = IX.DESIGNS_DIR
 
 
+def update(numbers: list[str], cfg: dict) -> int:
+    failed = 0
+    rows = {r["number"]: r for r in IX.read_rows(DESIGNS)}
+    for raw in numbers:
+        number = f"{int(raw):03d}"
+        design = IX.find_design(number, DESIGNS)
+        if design is None or number not in rows:
+            print(f"No design {number}")
+            failed += 1
+            continue
+        problems = check((design / "listing.md").read_text(encoding="utf-8"), source_type_for(design), cfg)
+        if problems:
+            print(f"{number}: listing.md fails the check, not updated:\n" + "\n".join(f"  - {p}" for p in problems))
+            failed += 1
+            continue
+        print(f"Updating {design.name} on Etsy ...")
+        try:
+            update_design(design, cfg)
+        except EtsyError as e:
+            print(f"ERROR: {e}\nSafe to run again: python send_to_etsy.py --update {number}")
+            failed += 1
+            continue
+        print(f"Done: {number} is up to date on Etsy.\n  {rows[number]['etsy_url']}")
+    return 1 if failed else 0
+
+
 def main() -> int:
+    if len(sys.argv) >= 3 and sys.argv[1] == "--update" and all(a.isdigit() for a in sys.argv[2:]):
+        return update(sys.argv[2:], load_config())
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
         print(__doc__)
         return 1
