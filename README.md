@@ -540,3 +540,11 @@ robocopy assets\rooms "$env:OneDrive\Summit and Oil backup\rooms" /E
 5. You **Publish** on Etsy.
 
 The full design is in [`docs/PLAN.md`](docs/PLAN.md).
+
+## Inspiration photos (`inspo-fetcher\`)
+
+`inspo-fetcher\` finds free mountain photos on Unsplash, skips anything you already have, and keeps
+only print-worthy ones (Claude scores them against your paintings) in `photos\`, named
+`YYYY-MM-DD_unsplash_<id>.jpg`. Each keeper has a `.json` giving its source and licence, so
+**Paint photos** records it as a licensed photo, never your own. See
+[`inspo-fetcher/README.md`](inspo-fetcher/README.md).

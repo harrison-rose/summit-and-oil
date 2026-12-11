@@ -33,3 +33,9 @@ assets/rooms/.fixes/
 
 # Etsy sign-in tokens (secret)
 .etsy-tokens.json
+
+# inspo-fetcher working files
+inspo-fetcher/.venv/
+inspo-fetcher/inspo.db
+inspo-fetcher/staging/
+inspo-fetcher/__pycache__/

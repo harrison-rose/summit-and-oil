@@ -26,7 +26,8 @@ budget. With --local, photos are painted by ComfyUI in the photo style ([paintin
 instead, and Claude describes each photo once for the prompt. Painted photos move to photos\\done\\.
 Add "location" to a photo's .json if you want the listing allowed to name the place.
 Free or licensed photos go in sources\\photos\\cc0\\, each with a .json giving "url", "author" and
-"licence" (photos without one are skipped).
+"licence" (photos without one are skipped). A photo in photos\\ whose .json gives a "licence" (e.g. an
+Unsplash keeper from inspo-fetcher) is treated the same way: licensed, never "own".
 """
 from __future__ import annotations
 
@@ -76,12 +77,15 @@ def find_photos() -> list[tuple[Path, str, dict]]:
                 continue
             side = p.with_suffix(".json")
             info = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
-            if stype == "cc0_photo":
-                missing = [k for k in ("url", "author", "licence") if not info.get(k)]
+            # a photo with a licence in its .json (e.g. an Unsplash keeper from inspo-fetcher) is licensed, not yours
+            kind = "cc0_photo" if info.get("licence") else stype
+            if kind == "cc0_photo":   # Unsplash keepers carry only source + licence; their credit is in inspo.db
+                needed = ("licence",) if info.get("source") == "unsplash" else ("url", "author", "licence")
+                missing = [k for k in needed if not info.get(k)]
                 if missing:
                     print(f"  skipping {p.name}: its .json needs {', '.join(missing)}")
                     continue
-            out.append((p, stype, info))
+            out.append((p, kind, info))
     return out
 
 

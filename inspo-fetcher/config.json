@@ -1,0 +1,16 @@
+{
+  "photos_dir": "C:/Dev/summit-and-oil/photos",
+  "references_dir": "C:/Dev/summit-and-oil/designs",
+  "reference_files": ["source/original.png", "source/finished-4x.png"],
+  "defaults": {
+    "count": 10,
+    "orientation": "landscape",
+    "min_long_edge": 3000,
+    "threshold": 8,
+    "min_sharpness": 40,
+    "min_colourfulness": 15,
+    "min_contrast": 90,
+    "keep_score": 7,
+    "rate_limit_reserve": 2
+  }
+}
