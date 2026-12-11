@@ -443,6 +443,11 @@ To bring listings already on Etsy (drafts or live) up to date after you change a
 ```
 It re-sends the title, description, tags, category, return policy and prices, and replaces the 9 photos in place, keeping their order. The video is kept. It never publishes or unpublishes anything.
 
+**Stock:** each listing has one stock number shared by all 12 size and frame options (`quantity_per_option = 999` in `config.toml [etsy]`, Etsy's maximum). The prints are made to order, so it's just a number to sell from, but every sale counts it down. If a listing ever runs low, or after you change a price in `config.toml`, reset the stock, options and prices without touching anything else:
+```
+.venv\Scripts\python send_to_etsy.py --stock 001 12 13
+```
+
 The sign-in lasts 90 days from your last send; if it runs out, run `etsy_setup.py` again.
 
 ### Etsy API terms

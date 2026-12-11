@@ -295,6 +295,10 @@ Rooms are generated from recipes in `assets/rooms/room-prompts.toml` (prompt, ro
    - **Resume:** `review.resume_unsent` queues every design whose status is still `approved` (when `send_on_approve` is on and Etsy is set up), at startup and from `POST /api/resume-sends`. `etsy.json` makes a half-sent design carry on instead of duplicating.
    - **Banner:** the Listings tab shows "N approved, waiting to send" while the queue runs, and "N approved but not sent" with a **Send now** button when nothing is running.
    - **Tested:** the resume logic with a stand-in index and queue (only `approved` rows are queued, and nothing when `send_on_approve` is off). The page JavaScript parses, and the banner renders in Chrome.
+24. **Done.** Stock raised to 999, with `send_to_etsy.py --stock NNN ...`.
+   - **Finding:** `quantity_on_property` is empty, so Etsy keeps one stock pool for the whole listing, not one per option. Read back from a live listing, the listing quantity was 10, so any 10 prints would have sold it out.
+   - **Change:** `[etsy] quantity_per_option = 999` (Etsy's maximum), and createDraftListing now sends that number instead of multiplying it by 12. `etsy.set_stock` PUTs only the inventory (options, prices, stock).
+   - **Tested:** run on all 13 listings (001, 012-023). Read back from Etsy, each has quantity 999, 12 options and the six prices £18-£79.
 20. **Done.** The decor check (`pipeline/decor_check.py`) and object erasing (`pipeline/room_fix.py`).
    - **Why:** 013's photo 02 showed a melted bowl, which the room model drew badly and the room view enlarged.
    - **Decor check:**

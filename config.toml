@@ -152,7 +152,7 @@ who_made = "i_did"
 max_photos = 20            # Etsy API: a listing "can include up to 20 images" (createDraftListing image_ids, Dec 2026)
 keep_free_photos = 1       # always leave this many free, for a real photo of a test print
 when_made = "made_to_order"
-quantity_per_option = 10   # stock shown per size/frame option (made to order, so just a number to sell from)
+quantity_per_option = 999  # stock for the whole listing, shared by all 12 options (Etsy max 999; made to order, so just a number to sell from)
 redirect_uri = "http://localhost:3003/oauth/redirect"   # must match the Callback URL in your Etsy app exactly
 api_base = "https://api.etsy.com"
 # Variation option names (Etsy doesn't allow brackets in these)

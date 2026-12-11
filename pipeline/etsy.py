@@ -304,7 +304,7 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
     if not progress.get("listing_id"):
         log("  creating the draft listing ...")
         form = {
-            "quantity": cfg["etsy"]["quantity_per_option"] * len(cfg["etsy"]["sizes"]) * len(cfg["etsy"]["frames"]),
+            "quantity": cfg["etsy"]["quantity_per_option"],   # one stock pool for the listing (quantity_on_property is empty)
             "title": listing["title"], "description": listing["description"],
             "price": float(min(min(v.values()) for v in cfg["prices_gbp"].values())),
             "who_made": cfg["etsy"]["who_made"], "when_made": cfg["etsy"]["when_made"],
@@ -404,3 +404,11 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
                     updated=time.strftime("%Y-%m-%dT%H:%M:%S"))
     progress_path.write_text(json.dumps(progress, indent=2), encoding="utf-8")
     return progress
+
+def set_stock(design: Path, cfg: dict) -> None:
+    """Reset an existing listing's sizes, frames, prices and stock from config.toml, and nothing else."""
+    progress_path = design / "etsy.json"
+    progress = json.loads(progress_path.read_text(encoding="utf-8")) if progress_path.exists() else {}
+    if not progress.get("listing_id"):
+        raise EtsyError("this design isn't on Etsy yet")
+    Etsy(cfg).call("PUT", f"/v3/application/listings/{progress['listing_id']}/inventory", body=inventory(cfg))

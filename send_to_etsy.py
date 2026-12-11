@@ -7,6 +7,11 @@
 title, description, tags, category, return policy, the 9 photos (replaced in place) and prices.
 The video is kept, and it never publishes or unpublishes a listing.
 
+    python send_to_etsy.py --stock 001 12 13
+
+--stock resets only the sizes, frames, prices and stock ([etsy] quantity_per_option) on listings
+already on Etsy, for example after a sale runs the stock down or a price changes.
+
 Creates the listing (title, tags, description, shipping and processing profiles, production
 partner), uploads the 9 images in order, and sets the 12 size and frame options with the prices
 in config.toml. If it stops part-way, run it again: it carries on (designs/NNN/etsy.json).
@@ -17,7 +22,7 @@ import sys
 
 from pipeline import index as IX
 from pipeline import load_config
-from pipeline.etsy import EtsyError, send_design, update_design
+from pipeline.etsy import EtsyError, send_design, set_stock, update_design
 from pipeline.listing_text import check, source_type_for
 
 DESIGNS = IX.DESIGNS_DIR
@@ -49,7 +54,25 @@ def update(numbers: list[str], cfg: dict) -> int:
     return 1 if failed else 0
 
 
+def stock(numbers: list[str], cfg: dict) -> int:
+    failed = 0
+    for raw in numbers:
+        number = f"{int(raw):03d}"
+        design = IX.find_design(number, DESIGNS)
+        try:
+            if design is None:
+                raise EtsyError("no such design")
+            set_stock(design, cfg)
+            print(f"{number}: stock {cfg['etsy']['quantity_per_option']}, 12 options and prices set")
+        except EtsyError as e:
+            print(f"{number}: ERROR {e}")
+            failed += 1
+    return 1 if failed else 0
+
+
 def main() -> int:
+    if len(sys.argv) >= 3 and sys.argv[1] == "--stock" and all(a.isdigit() for a in sys.argv[2:]):
+        return stock(sys.argv[2:], load_config())
     if len(sys.argv) >= 3 and sys.argv[1] == "--update" and all(a.isdigit() for a in sys.argv[2:]):
         return update(sys.argv[2:], load_config())
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
