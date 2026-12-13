@@ -149,6 +149,7 @@ def listing_state(design: Path, row: dict, cfg: dict) -> dict:
         "description": listing["description"] if listing else "",
         "problems": check_design(text_path.read_text(encoding="utf-8"), design, cfg) if listing else ["no listing.md yet"],
         "section": section_for(design),
+        "both": (design / "source" / "other" / "original.png").exists(),
         "theme": (theme_for(design).collection if theme_for(design) else ""),
     }
 

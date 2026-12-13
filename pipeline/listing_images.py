@@ -290,7 +290,7 @@ def info_card(cfg: dict) -> Image.Image:
 # ---------- 01-03 room shots ----------
 
 def room_shot(upscaled: Image.Image, room: "R.Room", colour: str, frame_frac: float, cfg: dict,
-              seed: int = 0) -> Image.Image:
+              seed: int = 0, headroom: float = 1.25) -> Image.Image:
     """The room cropped to 4:3 so the frame fills frame_frac of the width.
 
     Only the room is enlarged; the painting and frame are drawn at the output resolution,
@@ -304,7 +304,7 @@ def room_shot(upscaled: Image.Image, room: "R.Room", colour: str, frame_frac: fl
     x0, y0, x1, y1 = R.frame_box(p, cfg)
     fw, fh = x1 - x0, y1 - y0
     crop_w = fw / frame_frac
-    crop_w = max(crop_w, (fh * 1.25) * W / H)          # tall portrait frames: keep the whole frame in view
+    crop_w = max(crop_w, (fh * headroom) * W / H)      # tall portrait frames: keep the whole frame in view
     crop_w = min(crop_w, room_img.width, room_img.height * W / H)
     crop_h = crop_w * H / W
     cx = (x0 + x1) / 2
@@ -315,6 +315,7 @@ def room_shot(upscaled: Image.Image, room: "R.Room", colour: str, frame_frac: fl
     cy = (y0 + y1) / 2 + shift
     left = min(max(cx - crop_w / 2, 0), room_img.width - crop_w)
     top = min(max(cy - crop_h / 2, 0), room_img.height - crop_h)
+    top = max(min(top, y0 - crop_h * 0.05), 0)        # never cut off the top of a tall frame
     k = W / crop_w
     bg = room_img.crop((round(left), round(top), round(left + crop_w), round(top + crop_h))) \
         .resize((W, H), Image.LANCZOS)
@@ -341,6 +342,65 @@ def make_room_images(upscaled: Image.Image, out_dir: Path, cfg: dict,
                                                     seed=1), out_dir / "03-second-room.jpg", cfg))
         notes.append(f"03: {second.id}, {second_colour} frame")
     return written, notes
+
+
+# ---------- 10-11 landscape or portrait ----------
+
+def orientation_options(main_up: Image.Image, other_up: Image.Image, cfg: dict) -> Image.Image:
+    """Image 10: both versions framed side by side at the same paper size, landscape on the left."""
+    W, H = canvas_size(cfg)
+    c = colours(cfg)
+    arts = sorted((art_crop(main_up), art_crop(other_up)), key=is_portrait)     # landscape first
+    out = wall((W, H), c["cream"], seed=7)
+    slot_w = W * 0.42
+    long_px = min(slot_w * 0.88, H * 0.52)          # both prints drawn at the same size (A2) and scale
+    long_mm, moulding_mm, depth_mm = framed_size_mm(arts[0], "A2", cfg)
+    px_mm = long_px / long_mm
+    centres = (W * 0.29, W * 0.71)
+    bottoms = []
+    for i, (art, cx) in enumerate(zip(arts, centres)):
+        pr = fit_print(art, long_px, long_px)
+        framed = make_frame(pr, "black", moulding_mm * px_mm, seed=20 + i)
+        x, y = cx - framed.width / 2, H * 0.5 - framed.height / 2
+        out = place_on_wall(out, framed, (int(x), int(y)), depth_px=depth_mm * px_mm)
+        bottoms.append(y + framed.height)
+    d = ImageDraw.Draw(out)
+    big, small = heading_font(64, 500, cfg), label_font(30, 400, cfg)
+    label_y = max(bottoms)
+    for cx, name in zip(centres, ("LANDSCAPE", "PORTRAIT")):
+        draw_text(d, (cx, label_y + 70), name, big, c["slate"], tracking=14, anchor="m")
+    draw_text(d, (W / 2, label_y + 165), "SAME PAINTING  ·  SAME PRICE  ·  CHOOSE AT CHECKOUT", small, c["grey"],
+              tracking=4, anchor="m")
+    title = heading_font(54, 500, cfg)
+    draw_text(d, (W / 2, H * 0.06), "LANDSCAPE OR PORTRAIT", title, c["slate"], tracking=18, anchor="m")
+    d.line([(W / 2 - 60, H * 0.06 + 90), (W / 2 + 60, H * 0.06 + 90)], fill=c["ochre"], width=3)
+    return out
+
+
+def make_orientation_images(main_up: Image.Image, other_up: Image.Image, out_dir: Path, cfg: dict,
+                            rooms: list[str] | None = None) -> tuple[list[Path], list[str]]:
+    """Images 10 (both versions) and 11 (the other version in a room: the hero's or image 03's room
+    if it has a spot for that orientation, else the best match)."""
+    written = [save_listing_image(orientation_options(main_up, other_up, cfg),
+                                  out_dir / "10-landscape-or-portrait.jpg", cfg)]
+    orientation = "portrait" if is_portrait(art_crop(other_up)) else "landscape"
+    room = None
+    for rid in rooms or []:
+        try:
+            r = R.get_room(rid) if rid else None
+        except KeyError:
+            continue
+        if r and r.path.exists() and r.placement(orientation):
+            room = r
+            break
+    if room is None:
+        room, _second, _ = R.choose_rooms(other_up, cfg)
+    if room is None:
+        return written, [f"11: no room has a {orientation} spot, so no image 11"]
+    colour = R.frame_colours(room, None, cfg)[0]
+    written.append(save_listing_image(room_shot(other_up, room, colour, cfg["listing_images"]["room_frame_frac"],
+                                                cfg, seed=2, headroom=1.9), out_dir / f"11-{orientation}-room.jpg", cfg))
+    return written, [f"11: {room.id}, {orientation} version, {colour} frame"]
 
 
 # ---------- all code-only images ----------

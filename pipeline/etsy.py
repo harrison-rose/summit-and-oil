@@ -262,15 +262,33 @@ def save_shop_section(values: dict) -> None:
 
 # ---------- sending a design ----------
 
-def inventory(cfg: dict) -> dict:
-    """12 products: each size, unframed or in each frame colour, priced from [prices_gbp]."""
+def size_options(cfg: dict, both: bool) -> list[tuple[str, str, str]]:
+    """(paper size, Size label, SKU stem) for each Size option. A design in both orientations gets
+    "A4 Landscape - 29.7 x 21 cm" / "A4 Portrait - 21 x 29.7 cm" and SKUs A4-LANDSCAPE / A4-PORTRAIT."""
+    out = []
+    for size, label in cfg["etsy"]["sizes"].items():
+        if not both:
+            out.append((size, label, size))
+            continue
+        name, _, dims = label.partition(" - ")
+        short, _, rest = dims.partition(" x ")
+        long_, _, unit = rest.partition(" ")
+        out.append((size, f"{name} Landscape - {long_} x {short} {unit}".strip(), f"{size}-LANDSCAPE"))
+        out.append((size, f"{name} Portrait - {dims}", f"{size}-PORTRAIT"))
+    return out
+
+
+def inventory(cfg: dict, design: Path | None = None) -> dict:
+    """Each size, unframed or in each frame colour, priced from [prices_gbp]: 12 products, or 24 for a
+    design offered in landscape and portrait (source/other/), at the same prices."""
+    from .orientations import has_both
     e, prices, shop = cfg["etsy"], cfg["prices_gbp"], cfg["etsy"]["shop"]
     products = []
-    for size, size_label in e["sizes"].items():
+    for size, size_label, sku in size_options(cfg, bool(design and has_both(design))):
         for frame, frame_label in e["frames"].items():
             price = prices["unframed" if frame == "unframed" else "framed"][size]
             products.append({
-                "sku": f"{size}-{frame}".upper(),
+                "sku": f"{sku}-{frame}".upper(),
                 "property_values": [
                     {"property_id": SIZE_PROP, "property_name": "Size", "value_ids": [], "values": [size_label]},
                     {"property_id": FRAME_PROP, "property_name": "Frame", "value_ids": [], "values": [frame_label]}],
@@ -347,7 +365,7 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
 
     if not progress.get("inventory_done"):
         log("  setting sizes, frames and prices ...")
-        api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg))
+        api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg, design))
         progress["inventory_done"] = True
         save()
 
@@ -402,7 +420,7 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
                  form={"rank": rank, "overwrite": "true", "alt_text": alt}, files={"image": img})
 
     log("  setting sizes, frames and prices ...")
-    api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg))
+    api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg, design))
     progress.update(images_done=list(range(1, len(images) + 1)), inventory_done=True,
                     updated=time.strftime("%Y-%m-%dT%H:%M:%S"))
     progress_path.write_text(json.dumps(progress, indent=2), encoding="utf-8")
@@ -452,4 +470,4 @@ def set_stock(design: Path, cfg: dict) -> None:
     progress = json.loads(progress_path.read_text(encoding="utf-8")) if progress_path.exists() else {}
     if not progress.get("listing_id"):
         raise EtsyError("this design isn't on Etsy yet")
-    Etsy(cfg).call("PUT", f"/v3/application/listings/{progress['listing_id']}/inventory", body=inventory(cfg))
+    Etsy(cfg).call("PUT", f"/v3/application/listings/{progress['listing_id']}/inventory", body=inventory(cfg, design))

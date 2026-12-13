@@ -22,6 +22,8 @@
 For each painting: designs/NNN-name/ with source/ (original, 4x upscale, finished 4x, provenance),
 finish-compare.jpg (before/after the finish step),
 print-files/ (A4, A3, A2), listing-images/ (01-09, and video-etsy.mp4: 11 s, 1080x1080),
+and, unless --single, the painting in the other orientation too (source/other/, made by OpenAI
+extending it): print files A4-landscape.jpg / A4-portrait.jpg ..., and listing images 10-11,
 listing.md (title, tags, description,
 written by Claude and checked) and a row in designs/index.csv.
 A painting that fails stays in inbox/ and the error is reported.
@@ -41,12 +43,14 @@ from PIL import Image
 from pipeline import ROOT, load_config
 from pipeline import index as IX
 from pipeline.finish import finish_design, master_image
-from pipeline.listing_images import make_code_images, make_room_images
+from pipeline.listing_images import make_code_images, make_orientation_images, make_room_images
 from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
 from pipeline.themes import choose_section
 from pipeline.room_choice import choose as choose_rooms_for
 from pipeline.printfiles import a_ratio_crop, make_print_files
+from pipeline.openai_paint import OpenAIPaintError
+from pipeline.orientations import flip, has_both, make_other, orientation_of, other_dir, source_original
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
 from pipeline.video import VideoError, make_video
 
@@ -80,6 +84,10 @@ def build_listing_images(design: Path, cfg: dict, rooms: list[str] | None,
     _paths, room_notes = make_room_images(up, out, cfg, rooms)
     notes += room_notes
     make_code_images(up, out, cfg, closeup)
+    if has_both(design):
+        with Image.open(master_image(other_dir(design))) as im:
+            other = im.convert("RGB")
+        notes += make_orientation_images(up, other, out, cfg, rooms)[1]
     if cfg["video"]["enabled"]:
         notes += build_video(design, cfg, rooms)
     return notes
@@ -147,10 +155,10 @@ def gallery(numbers: list[str], cfg: dict, rooms: list[str] | None, add: bool) -
     if add:
         for n in add_to_listings(numbers, paths[0], cfg):
             print(f"  {n}")
-        print("  Designs already on Etsy: upload 10-gallery-wall.jpg in Shop Manager. --redo and --refinish\n"
+        print("  Designs already on Etsy: upload the NN-gallery-wall.jpg photo in Shop Manager. --redo and --refinish\n"
               "  rebuild listing-images, so add it again after those.")
     else:
-        print("  To add gallery-wall.jpg to these listings as image 10, run this again with --add-to-listings.")
+        print("  To add gallery-wall.jpg to these listings after their own photos, run this again with --add-to-listings.")
     return 0
 
 
@@ -164,8 +172,41 @@ def run_finish(design: Path, cfg: dict) -> str:
     return f"finish: levels {info['black_point']}-{info['white_point']}"
 
 
+def make_other_version(design: Path, cfg: dict, do_finish: bool, label: str) -> list[str]:
+    """source/other/: the painting in the other orientation (OpenAI extends it), upscaled and finished."""
+    print("  other orientation (OpenAI extends the painting) ...")
+    path, gbp = make_other(design, cfg, label)
+    print(f"  {path.parent.name}/{path.name}: £{gbp:.3f}")
+    print("  upscaling the other orientation ...")
+    upscale(path, path.parent / "upscaled-4x.png", cfg)
+    if do_finish:
+        finish_design(path.parent, path.parent, cfg["finish"])
+    return []
+
+
+def write_print_files(design: Path, cfg: dict) -> list[str]:
+    """print-files/: A4.jpg ... for one orientation; A4-landscape.jpg and A4-portrait.jpg ... for both.
+    Returns warnings."""
+    print("  print files ...")
+    out, notes = design / "print-files", []
+    jobs = [(design / "source", "")]
+    if has_both(design):
+        with Image.open(source_original(design)) as im:
+            main = orientation_of(a_ratio_crop(im))
+        jobs = [(design / "source", f"-{main}"), (other_dir(design), f"-{flip(main)}")]
+    if out.exists():
+        for old in out.glob("*.jpg"):
+            old.unlink()
+    for src, suffix in jobs:
+        for pf in make_print_files(master_image(src), out, cfg, suffix):
+            if pf.warning:
+                notes.append(pf.warning)
+                print(f"  WARNING: {pf.warning}")
+    return notes
+
+
 def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | None = None,
-                  closeup: tuple[int, int] | None = None, do_finish: bool = True) -> dict:
+                  closeup: tuple[int, int] | None = None, do_finish: bool = True, both: bool = False) -> dict:
     """Process one inbox painting into designs_dir/NNN-name. Returns its index.csv row.
 
     Work happens in a hidden .work-* folder, renamed at the end; on any error it is removed
@@ -200,11 +241,14 @@ def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | No
         if do_finish:
             run_finish(work, cfg)
 
-        print("  print files ...")
-        for pf in make_print_files(master_image(source_dir), work / "print-files", cfg):
-            if pf.warning:
-                notes.append(pf.warning)
-                print(f"  WARNING: {pf.warning}")
+        if both:
+            try:
+                notes += make_other_version(work, cfg, do_finish, label=name)
+            except (OpenAIPaintError, UpscaleError, OSError) as e:   # the design is still fine in one orientation
+                shutil.rmtree(other_dir(work), ignore_errors=True)
+                notes.append(f"one orientation only: {e}")
+                print(f"  WARNING: no second orientation: {e}")
+        notes += write_print_files(work, cfg)
 
         print("  listing images ...")
         room_notes = build_listing_images(work, cfg, rooms, closeup)
@@ -219,9 +263,11 @@ def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | No
     src.unlink()
     if sidecar.exists():
         sidecar.unlink()
+    if has_both(final):
+        orientation = f"{orientation}+{flip(orientation)}"
     return IX.add_row(designs_dir, number=f"{number:03d}", name=name, orientation=orientation,
                       upscale_model=cfg["upscayl"]["model"], source_type=source_type(provenance),
-                      notes="; ".join(n for n in notes if not n.startswith(("01-02:", "03:"))))
+                      notes="; ".join(n for n in notes if not n.startswith(("01-02:", "03:", "11:"))))
 
 
 def pick_section(design: Path, cfg: dict) -> list[str]:
@@ -282,10 +328,9 @@ def refinish(number: str, designs_dir: Path, cfg: dict) -> int:
         return 1
     print(f"Finishing {design.name} again ...")
     run_finish(design, cfg)
-    print("  print files ...")
-    for pf in make_print_files(master_image(design / "source"), design / "print-files", cfg):
-        if pf.warning:
-            print(f"  WARNING: {pf.warning}")
+    if has_both(design):
+        finish_design(other_dir(design), other_dir(design), cfg["finish"])
+    write_print_files(design, cfg)
     print("  listing images ...")
     build_listing_images(design, cfg, None, None)
     row = next((r for r in IX.read_rows(designs_dir) if r["number"] == design.name[:3]), {})
@@ -307,7 +352,7 @@ def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
         notes += build_pinterest(design, cfg, text=False)     # the pin follows the new hero room
     for n in notes:
         print(f"  {n}")
-    keep = "; ".join(n for n in notes if not n.startswith(("01-02:", "03:")))
+    keep = "; ".join(n for n in notes if not n.startswith(("01-02:", "03:", "11:")))
     try:
         IX.update_row(number, designs_dir, notes=keep)
     except KeyError as e:
@@ -327,6 +372,8 @@ def main() -> int:
     ap.add_argument("--text", metavar="NNN", help="(re)write an existing design's listing.md with Claude")
     ap.add_argument("--no-text", action="store_true", help="don't write listing.md for new designs")
     ap.add_argument("--no-finish", action="store_true", help="skip the finish step (levels and colour)")
+    ap.add_argument("--single", action="store_true",
+                    help="offer new designs in their own orientation only (no landscape+portrait version)")
     ap.add_argument("--refinish", metavar="NNN", help="re-apply the finish to an existing design")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     ap.add_argument("--no-video", action="store_true", help="don't make the Etsy listing video")
@@ -383,7 +430,8 @@ def main() -> int:
         print(f"{src.name}:")
         try:
             row = process_image(src, IX.DESIGNS_DIR, cfg, rooms, closeup,
-                                do_finish=cfg["finish"]["enabled"] and not args.no_finish)
+                                do_finish=cfg["finish"]["enabled"] and not args.no_finish,
+                                both=cfg["orientations"]["both"] and not args.single)
         except Exception as e:  # noqa: BLE001 - report and carry on with the next painting
             failed += 1
             print(f"  FAILED, left in inbox: {e}")

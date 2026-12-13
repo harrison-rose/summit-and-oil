@@ -303,3 +303,17 @@ generic = [
   { name = "Alpine Valleys", about = "open valleys, meadows, rivers and lakes below mountains in daylight" },
   { name = "Forests & Valleys", about = "forests, pine-covered hills, misty or green wooded valleys" },
 ]
+
+[orientations]
+# Landscape AND portrait in one listing (new designs only). The painting's centre square is kept and
+# OpenAI paints new sky and foreground (or new sides) around it: one call per design, about £0.07,
+# checked against monthly_budget_gbp and logged with the painting costs. process.py --single skips it.
+both = true
+feather_px = 40                    # the kept centre fades into the new paint over this many pixels
+portrait_bands = "the blank band at the top and the blank band at the bottom (the transparent areas of the mask)"
+landscape_bands = "the blank band on the left and the blank band on the right (the transparent areas of the mask)"
+extend_prompt = """This image is an oil painting with {bands} left unpainted.
+Paint those bands so the painting continues naturally into them, as if the canvas had always been this shape: carry the sky, mountains, land, water and trees on past the edges, in exactly the same style, brushwork, light and colours, with no visible seam.
+Leave the existing painted area exactly as it is.
+Do not add buildings, people, animals, roads, text, a signature, a frame or a border. The finished painting fills the whole image, edge to edge."""
+sizes_line = "Available in three sizes, in landscape or portrait, each unframed or framed:"

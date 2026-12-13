@@ -399,12 +399,15 @@ def add_to_listings(numbers: list[str], wall: Path, cfg: dict) -> list[str]:
     for n in numbers:
         d = IX.find_design(f"{int(n):03d}")
         li = d / "listing-images"
-        target = li / "10-gallery-wall.jpg"
-        others = [p for p in li.glob("*.jpg") if p != target]
+        old = list(li.glob("*-gallery-wall.jpg"))
+        others = [p for p in li.glob("*.jpg") if p not in old]
+        target = li / f"{len(others) + 1:02d}-gallery-wall.jpg"     # after the design's own photos (10 or 12)
         if len(others) + 1 > e["max_photos"] - e["keep_free_photos"]:
             notes.append(f"{d.name}: not added, it has {len(others)} photos and Etsy allows {e['max_photos']} "
                          f"(keeping {e['keep_free_photos']} free)")
             continue
+        for p in old:
+            p.unlink()
         shutil.copy2(wall, target)
-        notes.append(f"{d.name}: added as 10-gallery-wall.jpg ({len(others) + 1} of {e['max_photos']} photos)")
+        notes.append(f"{d.name}: added as {target.name} ({len(others) + 1} of {e['max_photos']} photos)")
     return notes

@@ -42,7 +42,7 @@ from pathlib import Path
 
 from pipeline import index as IX
 from pipeline import load_config
-from pipeline.listing_text import check, location_for, parse, source_type_for
+from pipeline.listing_text import check, has_both, location_for, parse, source_type_for
 from pipeline.themes import theme_for
 
 def main() -> int:
@@ -87,7 +87,8 @@ def main() -> int:
             print(f"FAIL  {label}: no listing.md")
             failed += 1
             continue
-        problems = check(path.read_text(encoding="utf-8"), stype, cfg, location_for(path.parent), theme_for(path.parent))
+        problems = check(path.read_text(encoding="utf-8"), stype, cfg, location_for(path.parent), theme_for(path.parent),
+                         has_both(path.parent))
         if problems:
             failed += 1
             print(f"FAIL  {label}")

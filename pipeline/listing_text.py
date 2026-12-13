@@ -71,20 +71,34 @@ def description_sections(body: str, headings: list[str]) -> tuple[str, dict[str,
     return "\n".join(intro).strip(), sections, found
 
 
-def template_text(source_type: str, cfg: dict) -> str:
-    """The fixed part of every description (after the intro), with the design's disclosure."""
+def template_text(source_type: str, cfg: dict, both: bool = False) -> str:
+    """The fixed part of every description (after the intro), with the design's disclosure. both: the
+    design comes in landscape and portrait, so the sizes line says so ([orientations] sizes_line)."""
     disclosure = cfg["listing"]["disclosures"].get(source_type, "")
-    return cfg["listing"]["template"].replace("{disclosure}", disclosure).strip()
+    text = cfg["listing"]["template"].replace("{disclosure}", disclosure).strip()
+    if both:
+        text = re.sub(r"^Available in .*:$", lambda _m: sizes_line(cfg), text, count=1, flags=re.M)
+    return text
 
 
-def apply_template(text: str, source_type: str, cfg: dict) -> str:
+def sizes_line(cfg: dict) -> str:
+    return cfg.get("orientations", {}).get("sizes_line",
+                                           "Available in three sizes, in landscape or portrait, each unframed or framed:")
+
+
+def has_both(design: Path) -> bool:
+    """The design comes in landscape and portrait (pipeline/orientations.py)."""
+    return (design / "source" / "other" / "original.png").exists()
+
+
+def apply_template(text: str, source_type: str, cfg: dict, both: bool = False) -> str:
     """listing.md text with the description rebuilt as the intro as written + the fixed template.
     Claude only writes the intro; everything after it is the shop's wording, word for word."""
     listing = parse(text)
     intro, _, _ = description_sections(listing["description"], cfg["listing"]["headings"])
     if not intro or source_type not in cfg["listing"]["disclosures"]:
         return text
-    return format_listing(listing["title"], listing["tags"], f"{intro}\n\n{template_text(source_type, cfg)}")
+    return format_listing(listing["title"], listing["tags"], f"{intro}\n\n{template_text(source_type, cfg, both)}")
 
 
 def place_problems(parts: dict[str, str], cfg: dict, location: str = "") -> list[str]:
@@ -111,9 +125,9 @@ def location_for(design: Path) -> str:
     return str(prov.get("location") or "")
 
 
-def check(text: str, source_type: str, cfg: dict, location: str = "", theme=None) -> list[str]:
+def check(text: str, source_type: str, cfg: dict, location: str = "", theme=None, both: bool = False) -> list[str]:
     """Return a list of problems (empty = pass). location: the design's recorded real location, if any;
-    theme: its Theme (pipeline/themes.py), if it belongs to one."""
+    theme: its Theme (pipeline/themes.py), if it belongs to one; both: it comes in landscape and portrait."""
     rules = cfg["listing"]
     listing = parse(text)
     problems = []
@@ -164,6 +178,8 @@ def check(text: str, source_type: str, cfg: dict, location: str = "", theme=None
         if word.lower() in everything.lower():
             problems.append(f"contains \"{word}\" (not allowed)")
     problems += place_problems({"title": title, "tags": "\n".join(tags), "description": body}, cfg, location)
+    if both and normalise(sizes_line(cfg)) not in norm:
+        problems.append(f"this design comes in landscape and portrait: SIZES must say \"{sizes_line(cfg)}\"")
     if theme is not None:
         line = collection_line(theme, cfg)
         intro = description_sections(body, headings)[0] if headings and body else body
@@ -181,7 +197,7 @@ def collection_line(theme, cfg: dict) -> str:
 
 def check_design(text: str, design: Path, cfg: dict) -> list[str]:
     """check() with everything known about the design: its source type, recorded location and theme."""
-    return check(text, source_type_for(design), cfg, location_for(design), theme_for(design))
+    return check(text, source_type_for(design), cfg, location_for(design), theme_for(design), has_both(design))
 
 
 def source_type_for(design: Path) -> str:
@@ -255,7 +271,7 @@ Write the listing in exactly this format and output nothing else: no preamble, n
 ## Description
 <your intro paragraph>
 
-{template_text(source_type, cfg)}
+{template_text(source_type, cfg, has_both(design))}
 
 ## Notes
 <one or two sentences for the shop owner, not the customer: does each room's colour and mood
@@ -341,8 +357,8 @@ def write_listing(design: Path, cfg: dict, source_type: str | None = None) -> Li
             answer = run_claude(fix, cfg, tools="")      # no need to look at the images again
         new_text, new_notes = split_answer(answer)
         if new_text:
-            text, notes = apply_template(new_text, source_type, cfg), new_notes or notes
-            problems = check(text, source_type, cfg, location_for(design), theme_for(design))
+            text, notes = apply_template(new_text, source_type, cfg, has_both(design)), new_notes or notes
+            problems = check(text, source_type, cfg, location_for(design), theme_for(design), has_both(design))
         else:
             problems = ["the answer did not contain a '## Title' section"]
         if not problems:

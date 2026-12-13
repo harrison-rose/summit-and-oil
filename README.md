@@ -571,3 +571,17 @@ Themed prints are places: **The Alps**, **Lake District**, **Scottish Highlands*
   listings into their sections and changes nothing else.
 - **Pinterest:** themed pins go on the theme's board (e.g. "Lake District Art Prints"), and
   `export_pins.py` groups `PINS.md` by board.
+
+## Landscape and portrait
+
+New designs are offered in both orientations in one listing. While processing, OpenAI extends the
+painting (new sky and foreground for a portrait version, new sides for a landscape one), keeping the
+centre exactly as painted: about £0.05 a design, inside the monthly budget.
+
+- `designs\NNN-name\source\other\` holds the second version; check its `finish-compare.jpg` too.
+- Print files: `A4-landscape.jpg`, `A4-portrait.jpg` and so on, for each size.
+- Etsy: the Size option lists "A4 Landscape" and "A4 Portrait" etc. (24 options, same prices,
+  SKUs like `A3-PORTRAIT-OAK`).
+- Two extra listing photos: `10-landscape-or-portrait.jpg` and `11-portrait-room.jpg` (or `-landscape-`).
+- `process.py --single` makes one orientation only; `both = false` in `[orientations]` turns it off.
+  Existing listings are unchanged.

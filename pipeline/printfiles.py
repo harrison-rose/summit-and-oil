@@ -58,8 +58,9 @@ def a_ratio_crop(img: Image.Image) -> Image.Image:
     return img.crop(a_ratio_box(img.width, img.height))
 
 
-def make_print_files(upscaled: Path | Image.Image, out_dir: Path, cfg: dict) -> list[PrintFile]:
-    """Write A4.jpg, A3.jpg, A2.jpg into out_dir. Returns one PrintFile per size."""
+def make_print_files(upscaled: Path | Image.Image, out_dir: Path, cfg: dict, suffix: str = "") -> list[PrintFile]:
+    """Write A4.jpg, A3.jpg, A2.jpg into out_dir (A4-portrait.jpg ... with suffix "-portrait").
+    Returns one PrintFile per size."""
     pcfg = cfg["print"]
     dpi, min_dpi = pcfg["dpi"], pcfg["min_effective_dpi"]
     img = Image.open(upscaled) if isinstance(upscaled, Path) else upscaled
@@ -78,7 +79,7 @@ def make_print_files(upscaled: Path | Image.Image, out_dir: Path, cfg: dict) -> 
         if eff < min_dpi:
             warning = (f"{size}: only {eff:.0f} effective DPI from the source "
                        f"(below {min_dpi}); the print may look soft")
-        path = out_dir / f"{size}.jpg"
+        path = out_dir / f"{size}{suffix}.jpg"
         crop.resize(target, Image.LANCZOS).save(
             path, "JPEG", quality=pcfg["jpg_quality"], dpi=(dpi, dpi),
             icc_profile=SRGB_ICC, subsampling=0, optimize=True,

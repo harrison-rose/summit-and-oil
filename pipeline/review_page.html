@@ -495,7 +495,8 @@ function sectionPicker(L) {
     ...(S.sections || []).map(n => el("option", { value: n, selected: n === L.section ? "" : null }, n)));
   return el("div", { class: "small", style: "margin-bottom:10px" },
     el("b", {}, "Shop section: "), sel,
-    L.theme ? el("span", { class: "status listed", style: "margin-left:8px" }, L.theme + " collection") : null);
+    L.theme ? el("span", { class: "status listed", style: "margin-left:8px" }, L.theme + " collection") : null,
+    L.both ? el("span", { class: "status listed", style: "margin-left:8px" }, "Landscape + portrait") : null);
 }
 function listingCard(L) {
   const e = editing[L.number] || { title: L.title, tags: [...L.tags], description: L.description, problems: L.problems };
