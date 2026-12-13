@@ -278,6 +278,18 @@ def size_options(cfg: dict, both: bool) -> list[tuple[str, str, str]]:
     return out
 
 
+def check_image_count(design: Path, images: list[Path], cfg: dict) -> None:
+    """9 photos (01-09), or 11 for a design in landscape and portrait (10-11), plus an optional
+    gallery-wall photo, and never more than Etsy's limit."""
+    from .orientations import has_both
+    need = 11 if has_both(design) else 9
+    own = [p for p in images if not p.stem.endswith("gallery-wall")]
+    if len(own) != need:
+        raise EtsyError(f"expected {need} listing images, found {len(own)} (run process.py --redo {design.name[:3]})")
+    if len(images) > cfg["etsy"]["max_photos"]:
+        raise EtsyError(f"{len(images)} listing images: Etsy allows {cfg['etsy']['max_photos']}")
+
+
 def inventory(cfg: dict, design: Path | None = None) -> dict:
     """Each size, unframed or in each frame colour, priced from [prices_gbp]: 12 products, or 24 for a
     design offered in landscape and portrait (source/other/), at the same prices."""
@@ -311,8 +323,7 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
         raise EtsyError(missing)
     listing = parse((design / "listing.md").read_text(encoding="utf-8"))
     images = sorted((design / "listing-images").glob("*.jpg"))
-    if len(images) != 9:
-        raise EtsyError(f"expected 9 listing images, found {len(images)}")
+    check_image_count(design, images, cfg)
     shop = cfg["etsy"]["shop"]
     sid = shop["shop_id"]
     progress_path = design / "etsy.json"
@@ -393,8 +404,7 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
         raise EtsyError("this design isn't on Etsy yet: Approve it (or send it) first")
     listing = parse((design / "listing.md").read_text(encoding="utf-8"))
     images = sorted((design / "listing-images").glob("*.jpg"))
-    if len(images) != 9:
-        raise EtsyError(f"expected 9 listing images, found {len(images)}")
+    check_image_count(design, images, cfg)
     shop = cfg["etsy"]["shop"]
     sid = shop["shop_id"]
     api = Etsy(cfg)
