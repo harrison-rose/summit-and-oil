@@ -548,3 +548,26 @@ only print-worthy ones (Claude scores them against your paintings) in `photos\`,
 `YYYY-MM-DD_unsplash_<id>.jpg`. Each keeper has a `.json` giving its source and licence, so
 **Paint photos** records it as a licensed photo, never your own. See
 [`inspo-fetcher/README.md`](inspo-fetcher/README.md).
+
+## Themes and shop sections
+
+Themed prints are places: **The Alps**, **Lake District**, **Scottish Highlands**, **Dolomites** and
+**Eryri (Snowdonia)**, set up in `sources\themes.toml` (add a block there for a new place).
+
+- **Your own photos:** put them in the theme's folder, e.g. `photos\lake-district\`. Being in that
+  folder records where they were taken, so the listing may name the place.
+- **Unsplash photos:** `inspo-fetcher\.venv\Scripts\python inspo-fetcher\get_inspo.py "lake district" --count 10 --theme lake-district`
+  downloads only photos Unsplash tags as being in the Lake District, and puts the keepers in
+  `photos\lake-district\`.
+- **Listings:** a themed listing leads its title with the place, ends its intro with "Part of the
+  Summit & Oil Lake District collection." and has the theme's tag (e.g. "lake district art").
+  `check_listing.py` checks both. Unthemed listings still never name a real place.
+- **Shop sections:** every design gets one (`designs\NNN-name\section.json`): its theme's, or one of
+  Snowy Peaks, Sunset & Alpenglow, Alpine Valleys and Forests & Valleys, picked by Claude while
+  processing (`[sections]` in `config.toml`). **Approve** files the listing there. Create a theme's
+  section in Shop Manager > Listings > Sections before its first print is approved (names must match
+  `section` in `themes.toml`). To change one, use the **Shop section** dropdown on the listing's card:
+  a live listing moves straight away. `python send_to_etsy.py --sections 001 12` files existing
+  listings into their sections and changes nothing else.
+- **Pinterest:** themed pins go on the theme's board (e.g. "Lake District Art Prints"), and
+  `export_pins.py` groups `PINS.md` by board.

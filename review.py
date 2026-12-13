@@ -34,9 +34,11 @@ from urllib.parse import unquote, urlparse
 from pipeline import ROOT, load_config
 from pipeline import index as IX
 from pipeline.etsy import is_ready as etsy_ready
+from pipeline.etsy import set_section
+from pipeline.themes import generic_sections, load_themes, save_section, section_for, theme_for
 from pipeline import room_review as RR
 from pipeline import rooms as ROOMS
-from pipeline.listing_text import check, format_listing, location_for, parse, source_type_for
+from pipeline.listing_text import check_design, format_listing, parse, source_type_for
 from pipeline.trash import recycle
 
 PAGE = ROOT / "pipeline" / "review_page.html"
@@ -145,8 +147,30 @@ def listing_state(design: Path, row: dict, cfg: dict) -> dict:
         "has_text": listing is not None,
         "title": listing["title"] if listing else "", "tags": listing["tags"] if listing else [],
         "description": listing["description"] if listing else "",
-        "problems": check(text_path.read_text(encoding="utf-8"), stype, cfg, location_for(design)) if listing else ["no listing.md yet"],
+        "problems": check_design(text_path.read_text(encoding="utf-8"), design, cfg) if listing else ["no listing.md yet"],
+        "section": section_for(design),
+        "theme": (theme_for(design).collection if theme_for(design) else ""),
     }
+
+
+def section_names(cfg: dict) -> list[str]:
+    """Every section a design can go in: the generic ones, then each theme's."""
+    names = [g["name"] for g in generic_sections(cfg)]
+    return names + [t.section for t in load_themes().values() if t.section not in names]
+
+
+def change_section(number: str, section: str, cfg: dict) -> str:
+    """Record a design's section and, if it's already on Etsy, file the listing there now."""
+    design = IX.find_design(number, DESIGNS)
+    if design is None:
+        raise ValueError("no such design")
+    if section not in section_names(cfg):
+        raise ValueError(f"unknown section {section}")
+    save_section(design, section, "chosen on the review page")
+    if not _etsy_progress(design).get("listing_id"):
+        return f"{design.name[:3]}: section {section} (filed on Etsy when approved)"
+    set_section(design, cfg, log=lambda *_: None)
+    return f"{design.name[:3]}: moved to {section} on Etsy"
 
 
 def candidate_batches() -> list[dict]:
@@ -181,6 +205,7 @@ def state(cfg: dict) -> dict:
     inbox = sorted(p.name for p in INBOX.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
     photos = sorted(p.name for p in PHOTOS.glob("*") if p.suffix.lower() in IMAGE_EXTS | {".jfif"})
     return {"listings": listings, "batches": candidate_batches(), "counts": counts, "inbox": inbox, "photos": photos,
+            "sections": section_names(cfg),
             "rooms": RR.rooms_state(cfg),
             "job": JOB.state(), "rules": {k: cfg["listing"][k] for k in ("title_max", "tag_count", "tag_max")}}
 
@@ -250,7 +275,7 @@ def save_listing(number: str, data: dict, cfg: dict) -> list[str]:
     tags = [t.strip() for t in data.get("tags", []) if t.strip()]
     text = format_listing(data.get("title", ""), tags, data.get("description", ""))
     (design / "listing.md").write_text(text, encoding="utf-8")
-    return check(text, source_type_for(design), cfg, location_for(design))
+    return check_design(text, design, cfg)
 
 
 def safe_child(base: Path, name: str) -> Path:
@@ -314,14 +339,16 @@ class Handler(BaseHTTPRequestHandler):
         cfg = load_config()
         path = urlparse(self.path).path
         try:
-            m = re.fullmatch(r"/api/listing/(\d+)/(save|check|approve|decline|reopen|rewrite)", path)
+            m = re.fullmatch(r"/api/listing/(\d+)/(save|check|approve|decline|reopen|rewrite|section)", path)
             if m:
                 number, action = m.groups()
+                if action == "section":
+                    return self.send_json({"ok": True, "message": change_section(number, data.get("section", ""), cfg)})
                 if action == "check":
                     design = IX.find_design(number, DESIGNS)
                     tags = [t for t in data.get("tags", []) if t.strip()]
                     text = format_listing(data.get("title", ""), tags, data.get("description", ""))
-                    return self.send_json({"problems": check(text, source_type_for(design), cfg, location_for(design))})
+                    return self.send_json({"problems": check_design(text, design, cfg)})
                 if action == "save":
                     return self.send_json({"problems": save_listing(number, data, cfg)})
                 if action == "approve":

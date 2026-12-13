@@ -291,3 +291,15 @@ gallery_gap_mm = 80           # between the frames
 gallery_frame_frac = 0.72     # gallery-wall.jpg: the three frames fill this share of the width
 gallery_pin_frame_frac = 0.9  # gallery-pin.jpg
 gallery_caption = "Other prints sold separately"   # on every image showing more than one print
+
+[sections]
+# Etsy shop sections (create each in Shop Manager > Listings > Sections first; names must match).
+# A themed design goes in its theme's section (sources/themes.toml); any other design gets one of
+# these, picked by Claude from the painting. Approve files the listing into it.
+collection_line = "Part of the Summit & Oil {collection} collection."   # ends the intro of themed listings
+generic = [
+  { name = "Snowy Peaks", about = "snow-covered summits, glaciers and winter mountains are the main subject" },
+  { name = "Sunset & Alpenglow", about = "sunset, sunrise, alpenglow or a glowing sky is the main subject" },
+  { name = "Alpine Valleys", about = "open valleys, meadows, rivers and lakes below mountains in daylight" },
+  { name = "Forests & Valleys", about = "forests, pine-covered hills, misty or green wooded valleys" },
+]

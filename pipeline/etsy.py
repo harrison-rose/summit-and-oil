@@ -25,6 +25,7 @@ from pathlib import Path
 
 from . import CONFIG_PATH, ROOT
 from .listing_text import parse
+from .themes import section_for
 
 ENV_PATH = ROOT / ".env"
 TOKENS_PATH = ROOT / ".etsy-tokens.json"
@@ -317,6 +318,7 @@ def send_design(design: Path, cfg: dict, log=print) -> dict:
             form["production_partner_ids"] = shop["production_partner_id"]
         if shop.get("return_policy_id"):
             form["return_policy_id"] = shop["return_policy_id"]
+        form.update(section_form(design, api, cfg, log))
         created = api.call("POST", f"/v3/application/shops/{sid}/listings", form=form)
         progress["listing_id"] = created["listing_id"]
         save()
@@ -390,6 +392,7 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
         form["production_partner_ids"] = shop["production_partner_id"]
     if shop.get("return_policy_id"):
         form["return_policy_id"] = shop["return_policy_id"]
+    form.update(section_form(design, api, cfg, log))
     api.call("PATCH", f"/v3/application/shops/{sid}/listings/{lid}", form=form)
 
     for rank, img in enumerate(images, 1):
@@ -404,6 +407,44 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
                     updated=time.strftime("%Y-%m-%dT%H:%M:%S"))
     progress_path.write_text(json.dumps(progress, indent=2), encoding="utf-8")
     return progress
+
+def shop_sections(api: "Etsy", cfg: dict) -> dict[str, int]:
+    """{section title (lower case): shop_section_id} as they are on Etsy now."""
+    res = api.call("GET", f"/v3/application/shops/{cfg['etsy']['shop']['shop_id']}/sections")
+    return {s["title"].strip().lower(): s["shop_section_id"] for s in res.get("results", [])}
+
+
+def section_form(design: Path, api: "Etsy", cfg: dict, log=print) -> dict:
+    """{"shop_section_id": id} for the design's section (section.json), or {} if it has none or the
+    section doesn't exist on Etsy yet (then a warning: create it in Shop Manager)."""
+    name = section_for(design)
+    if not name:
+        return {}
+    found = shop_sections(api, cfg).get(name.lower())
+    if found is None:
+        log(f"  WARNING: there's no section called \"{name}\" in your Etsy shop yet. Create it in Shop Manager >"
+            " Listings > Sections, then run: python send_to_etsy.py --sections " + design.name[:3])
+        return {}
+    return {"shop_section_id": found}
+
+
+def set_section(design: Path, cfg: dict, log=print) -> str:
+    """File an existing listing into its section (section.json), changing nothing else. Returns the section."""
+    progress_path = design / "etsy.json"
+    progress = json.loads(progress_path.read_text(encoding="utf-8")) if progress_path.exists() else {}
+    if not progress.get("listing_id"):
+        raise EtsyError("this design isn't on Etsy yet")
+    name = section_for(design)
+    if not name:
+        raise EtsyError("no section chosen yet (section.json)")
+    api = Etsy(cfg)
+    form = section_form(design, api, cfg, log)
+    if not form:
+        raise EtsyError(f"no section called \"{name}\" in your Etsy shop")
+    api.call("PATCH", f"/v3/application/shops/{cfg['etsy']['shop']['shop_id']}/listings/{progress['listing_id']}",
+             form=form)
+    return name
+
 
 def set_stock(design: Path, cfg: dict) -> None:
     """Reset an existing listing's sizes, frames, prices and stock from config.toml, and nothing else."""

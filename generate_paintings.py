@@ -50,6 +50,7 @@ from pipeline import CONFIG_PATH, ROOT, load_config
 from pipeline import index as IX
 from pipeline.brand import label_font
 from pipeline.comfy import ComfyError, ComfyUI, load_workflow
+from pipeline.themes import load_themes, theme_folder
 from pipeline.text_check import find_writing, mask_image, paste_feathered, wipe_strokes
 
 THEMES = ROOT / "sources" / "themes.toml"
@@ -68,15 +69,27 @@ def load_themes() -> dict[str, dict]:
     return {t["id"]: t for t in tomllib.loads(THEMES.read_text(encoding="utf-8"))["theme"]}
 
 
+def photo_folders() -> list[tuple[Path, str]]:
+    """photos\\, each theme folder photos\\<theme id>\\ (sources/themes.toml), and sources\\photos\\cc0\\."""
+    themed = [(OWN_PHOTOS / tid, "own_photo") for tid in load_themes() if (OWN_PHOTOS / tid).is_dir()]
+    return [(OWN_PHOTOS, "own_photo"), *themed, (CC0_PHOTOS, "cc0_photo")]
+
+
 def find_photos() -> list[tuple[Path, str, dict]]:
-    """(photo, source_type, licence info). CC0 photos without a sidecar .json are skipped."""
+    """(photo, source_type, licence info). CC0 photos without a sidecar .json are skipped.
+    A photo in a theme folder gets "theme" and "location" in its info: your own photo there counts
+    as taken in that place; an Unsplash photo only gets there when its location tag matched."""
     out = []
-    for folder, stype in ((OWN_PHOTOS, "own_photo"), (CC0_PHOTOS, "cc0_photo")):
+    for folder, stype in photo_folders():
+        theme = theme_folder(folder / "x", OWN_PHOTOS)
         for p in sorted(folder.glob("*")):
             if p.suffix.lower() not in PHOTO_EXTS:
                 continue
             side = p.with_suffix(".json")
             info = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
+            if theme:
+                info.setdefault("theme", theme.id)
+                info.setdefault("location", theme.location_text())
             # a photo with a licence in its .json (e.g. an Unsplash keeper from inspo-fetcher) is licensed, not yours
             kind = "cc0_photo" if info.get("licence") else stype
             if kind == "cc0_photo":   # Unsplash keepers carry only source + licence; their credit is in inspo.db
@@ -443,7 +456,8 @@ def generate_openai(photos: list[tuple[Path, str, dict]], cfg: dict, n: int | No
                 "photo_path": str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else str(photo),
                 "ownership": "own" if stype == "own_photo" else "licensed",
                 "photo_licence": {k: info[k] for k in ("url", "author", "licence") if info.get(k)} or None,
-                "location": info.get("location") or None,              # only if you recorded it in the photo's .json
+                "location": info.get("location") or None,              # recorded in the photo's .json, or its theme folder
+                "theme": info.get("theme") or None,                      # photos\\<theme id>\\ (sources/themes.toml)
                 "model": oc["model"], "quality": oc["quality"], "size": res.size, "n": len(res.images),
                 "style_reference": oc["reference"], "prompt": oc["prompt"],
                 "cost_gbp": round(each, 4),

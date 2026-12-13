@@ -486,6 +486,17 @@ function renderListings() {
       extra: el("span", { class: "muted small" }, "approved and on Etsy · click to show"), empty: "None yet." }));
 }
 
+function sectionPicker(L) {
+  // the Etsy shop section: chosen when the design was processed; changing it here moves a live listing too
+  const sel = el("select", { class: "section-pick", onchange: async () => {
+      try { const j = await post(`/api/listing/${L.number}/section`, { section: sel.value }); L.section = sel.value; toast(j.message); }
+      catch (err) { toast(err.message, true); sel.value = L.section || ""; } } },
+    L.section ? null : el("option", { value: "" }, "(none yet)"),
+    ...(S.sections || []).map(n => el("option", { value: n, selected: n === L.section ? "" : null }, n)));
+  return el("div", { class: "small", style: "margin-bottom:10px" },
+    el("b", {}, "Shop section: "), sel,
+    L.theme ? el("span", { class: "status listed", style: "margin-left:8px" }, L.theme + " collection") : null);
+}
 function listingCard(L) {
   const e = editing[L.number] || { title: L.title, tags: [...L.tags], description: L.description, problems: L.problems };
   editing[L.number] = e;
@@ -573,6 +584,7 @@ function listingCard(L) {
       el("div", {},
         el("h2", {}, `${L.number} ${L.name.replace(/-/g, " ")}`, el("span", { class: "status " + L.status }, L.status === "draft" ? "Etsy draft" : L.status)),
         el("div", { class: "muted small", style: "margin-bottom:10px" }, `${L.date} · source: ${L.source_type} · designs\\${L.folder}`),
+        sectionPicker(L),
         el("div", { class: "hero" }, hero), thumbs,
         L.notes ? el("div", { class: "notes" }, el("b", {}, "Notes: "), L.notes) : null,
         L.etsy_url ? el("div", { class: "notes" }, el("b", {}, "On Etsy: "),

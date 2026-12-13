@@ -28,6 +28,7 @@ from pathlib import Path
 
 from . import ROOT
 from . import index as IX
+from .themes import theme_for
 
 # ---------- the rules (shared with check_listing.py) ----------
 
@@ -110,8 +111,9 @@ def location_for(design: Path) -> str:
     return str(prov.get("location") or "")
 
 
-def check(text: str, source_type: str, cfg: dict, location: str = "") -> list[str]:
-    """Return a list of problems (empty = pass). location: the design's recorded real location, if any."""
+def check(text: str, source_type: str, cfg: dict, location: str = "", theme=None) -> list[str]:
+    """Return a list of problems (empty = pass). location: the design's recorded real location, if any;
+    theme: its Theme (pipeline/themes.py), if it belongs to one."""
     rules = cfg["listing"]
     listing = parse(text)
     problems = []
@@ -162,7 +164,24 @@ def check(text: str, source_type: str, cfg: dict, location: str = "") -> list[st
         if word.lower() in everything.lower():
             problems.append(f"contains \"{word}\" (not allowed)")
     problems += place_problems({"title": title, "tags": "\n".join(tags), "description": body}, cfg, location)
+    if theme is not None:
+        line = collection_line(theme, cfg)
+        intro = description_sections(body, headings)[0] if headings and body else body
+        if normalise(line) not in normalise(intro):
+            problems.append(f"the intro must end with the collection line: \"{line}\"")
+        if theme.tag and theme.tag.lower() not in [t.lower() for t in tags]:
+            problems.append(f"the tags must include the theme tag \"{theme.tag}\"")
     return problems
+
+
+def collection_line(theme, cfg: dict) -> str:
+    fmt = cfg.get("sections", {}).get("collection_line", "Part of the Summit & Oil {collection} collection.")
+    return fmt.format(collection=theme.collection)
+
+
+def check_design(text: str, design: Path, cfg: dict) -> list[str]:
+    """check() with everything known about the design: its source type, recorded location and theme."""
+    return check(text, source_type_for(design), cfg, location_for(design), theme_for(design))
 
 
 def source_type_for(design: Path) -> str:
@@ -194,6 +213,15 @@ def _images(design: Path) -> list[Path]:
     return [p for p in originals[:1] + wanted if p.exists()]
 
 
+def theme_rule(theme, cfg: dict) -> str:
+    """Extra prompt rules for a themed design (part of a place collection)."""
+    if theme is None:
+        return ""
+    return (f"\n- This print is part of the {theme.collection} collection. Lead the title with the place"
+            f" (e.g. \"{theme.places[0]} Oil Painting Print, ...\"). End the intro paragraph with exactly:"
+            f" \"{collection_line(theme, cfg)}\" One of the tags must be exactly \"{theme.tag}\".")
+
+
 def build_prompt(design: Path, source_type: str, cfg: dict) -> str:
     rules = cfg["listing"]
     disclosure = rules["disclosures"].get(source_type)
@@ -204,6 +232,7 @@ def build_prompt(design: Path, source_type: str, cfg: dict) -> str:
     banned = ", ".join(f'"{b}"' for b in rules["banned"])
     gifts = ", ".join(f'"{g}"' for g in rules.get("gift_tags", []))
     location = location_for(design)
+    theme = theme_for(design)
     places = ", ".join(rules.get("place_names", [])[:12])
     place_rule = (f"The painting shows a real place, recorded as: {location}. You may name it, but no other real place."
                   if location else
@@ -250,7 +279,7 @@ Rules:
   meadow in the foreground. Tall spruce trees, wildflowers and wisps of cloud against a bright blue
   sky complete this summer mountain scene, painted in thick, textured brushstrokes. A lovely fit
   for a living room, hallway, study or bedroom."
-- {place_rule}
+- {place_rule}{theme_rule(theme, cfg)}
 - Never write {banned}, and no prices anywhere.
 - Don't invent details that aren't visible or stated here (paper weight, inks, "museum quality",
   "hand-signed", artist stories and so on).
@@ -313,7 +342,7 @@ def write_listing(design: Path, cfg: dict, source_type: str | None = None) -> Li
         new_text, new_notes = split_answer(answer)
         if new_text:
             text, notes = apply_template(new_text, source_type, cfg), new_notes or notes
-            problems = check(text, source_type, cfg, location_for(design))
+            problems = check(text, source_type, cfg, location_for(design), theme_for(design))
         else:
             problems = ["the answer did not contain a '## Title' section"]
         if not problems:

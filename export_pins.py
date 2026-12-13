@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -96,11 +97,17 @@ def main() -> int:
     sections = {}
     if pins_md.exists():
         for block in pins_md.read_text(encoding="utf-8").split("\n## ")[1:]:
+            block = "\n".join(l for l in block.splitlines() if not l.startswith("# "))   # drop board headings
             sections[block.split("\n", 1)[0].strip()] = "## " + block.strip() + "\n"
     for note in notes:
         sections[note.split("\n", 1)[0][3:].strip()] = note
-    pins_md.write_text("# Summit & Oil pins to post\n\n" + "\n".join(sections[k] for k in sorted(sections)),
-                       encoding="utf-8")
+    # grouped by board, so you can post one board at a time
+    by_board: dict[str, list[str]] = {}
+    for k in sorted(sections):
+        m = re.search(r"\*\*Board:\*\* *(.*)", sections[k])
+        by_board.setdefault((m.group(1).strip() if m else "") or "No board", []).append(sections[k])
+    body = "".join(f"# Board: {b}\n\n" + "\n".join(by_board[b]) + "\n" for b in sorted(by_board))
+    pins_md.write_text("# Summit & Oil pins to post\n\n" + body, encoding="utf-8")
     zip_path = shutil.make_archive(str(out), "zip", out)
     EXPORTED.write_text(json.dumps(sorted(done | set(exported)), indent=1), encoding="utf-8")
     print(f"\n{len(exported)} design{'s' if len(exported) > 1 else ''} ({2 * len(exported)} pins) -> {out}\n"

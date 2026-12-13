@@ -3,6 +3,7 @@
     python get_inspo.py --scan                                   fingerprint photos\\ (read-only)
     python get_inspo.py "mountain sunset" --count 20             search, download, check, stage
     python get_inspo.py "snowy peaks" --count 10 --orientation portrait
+    python get_inspo.py "lake district" --count 10 --theme lake-district   only photos Unsplash places there
     python get_inspo.py --previews                               small copies + reference sheet for curation
     python get_inspo.py --curate scores.json                     keep 7+ in photos\\, reject the rest
     python get_inspo.py --mark-used 2026-12-11_unsplash_AbC123xYz.jpg --print "024-alpine-lake"
@@ -25,8 +26,10 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import sqlite3
 import sys
+import tomllib
 from datetime import date, datetime
 from pathlib import Path
 
@@ -68,6 +71,7 @@ def load_config() -> dict:
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     cfg["photos_dir"] = Path(cfg["photos_dir"])
     cfg["references_dir"] = Path(cfg["references_dir"])
+    cfg["themes_file"] = Path(cfg.get("themes_file", HERE.parent / "sources" / "themes.toml"))
     if not cfg["photos_dir"].is_dir():
         raise InspoError(f"Photos folder not found: {cfg['photos_dir']}\n"
                          "It may have been renamed or moved. Fix \"photos_dir\" in inspo-fetcher\\config.json.")
@@ -89,6 +93,7 @@ CREATE TABLE IF NOT EXISTS images (
     reject_reason TEXT, matched_id INTEGER,
     downloaded_at TEXT,
     used INTEGER NOT NULL DEFAULT 0, used_at TEXT, print_name TEXT,
+    location TEXT, theme TEXT,         -- Unsplash's location tag, and the theme it matched (--theme)
     UNIQUE (source, source_id)
 );
 CREATE INDEX IF NOT EXISTS idx_sha ON images (sha256);
@@ -100,6 +105,11 @@ def connect() -> sqlite3.Connection:
     db = sqlite3.connect(DB_PATH)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    have = {r["name"] for r in db.execute("PRAGMA table_info(images)")}
+    for col in ("location", "theme"):          # databases made before themes existed
+        if col not in have:
+            db.execute(f"ALTER TABLE images ADD COLUMN {col} TEXT")
+    db.commit()
     return db
 
 
@@ -315,6 +325,17 @@ class Unsplash:
         except ValueError:
             raise InspoError("Unsplash sent a response that isn't valid JSON.")
 
+    def location(self, pid: str) -> str:
+        """Unsplash's location tag for a photo ("Keswick, Cumbria, United Kingdom"), or "" if it has none.
+        Search results don't include it, so this costs one request."""
+        data = self.get(f"{API}/photos/{pid}")
+        loc = data.get("location") or {} if isinstance(data, dict) else {}
+        parts = []
+        for p in (loc.get("name"), loc.get("city"), loc.get("country")):
+            if p and p.strip() and not any(p.strip().lower() in q.lower() for q in parts):
+                parts.append(p.strip())
+        return ", ".join(parts)
+
     def search(self, query: str, page: int, orientation: str) -> dict:
         params = {"query": query, "page": page, "per_page": 30, "order_by": "relevant"}
         if orientation != "any":
@@ -349,6 +370,28 @@ def orientation_of(w: int, h: int) -> str:
     return "squarish"
 
 
+def load_theme(cfg: dict, tid: str) -> dict:
+    """A theme from sources/themes.toml (the same file the painting pipeline uses)."""
+    try:
+        data = tomllib.loads(cfg["themes_file"].read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise InspoError(f"Couldn't read the themes file {cfg['themes_file']}: {e}")
+    themes = {t["id"]: t for t in data.get("theme", []) if t.get("section")}
+    if tid not in themes:
+        raise InspoError(f"No theme \"{tid}\". Themes: {', '.join(themes)}")
+    return themes[tid]
+
+
+def _any_word(words, text: str) -> bool:
+    return any(re.search(rf"\b{re.escape(w)}\b", text, re.I) for w in words)
+
+
+def theme_matches(theme: dict, location: str) -> bool:
+    """Is an Unsplash location tag in the theme's place (and not one of its look-alikes)?"""
+    return bool(location) and not _any_word(theme.get("exclude_tags", []), location) \
+        and _any_word(theme.get("unsplash_tags", []), location)
+
+
 def fetch(db: sqlite3.Connection, cfg: dict, opts) -> None:
     scan(db, cfg)
     api = Unsplash(cfg["defaults"]["rate_limit_reserve"])
@@ -356,7 +399,10 @@ def fetch(db: sqlite3.Connection, cfg: dict, opts) -> None:
     folder = STAGING / today
     folder.mkdir(parents=True, exist_ok=True)
     s = {"saved": [], "skipped_id": 0, "too_small": 0, "wrong_orientation": 0, "exact": [], "near": [],
-         "quality": [], "unreadable": 0}
+         "quality": [], "unreadable": 0, "wrong_place": []}
+    theme = opts.theme_def
+    if theme:
+        print(f"Theme: {theme['name']}. Only photos whose Unsplash location is there are downloaded.")
     page, total_pages, stop_reason = 1, None, None
     try:
         while len(s["saved"]) < opts.count:
@@ -373,9 +419,15 @@ def fetch(db: sqlite3.Connection, cfg: dict, opts) -> None:
                 pid, w, h = photo.get("id"), photo.get("width") or 0, photo.get("height") or 0
                 if not pid:
                     continue
-                if db.execute("SELECT 1 FROM images WHERE source='unsplash' AND source_id=?", (pid,)).fetchone():
-                    s["skipped_id"] += 1
-                    continue
+                seen = db.execute("SELECT * FROM images WHERE source='unsplash' AND source_id=?", (pid,)).fetchone()
+                known_loc = None
+                if seen is not None:
+                    # a photo refused only for being in the wrong place can still be used elsewhere
+                    if (seen["reject_reason"] or "").startswith("not in theme") and seen["theme"] != opts.theme:
+                        known_loc = seen["location"] or ""
+                    else:
+                        s["skipped_id"] += 1
+                        continue
                 if max(w, h) < opts.min_long_edge:
                     s["too_small"] += 1
                     continue
@@ -384,7 +436,28 @@ def fetch(db: sqlite3.Connection, cfg: dict, opts) -> None:
                     continue
                 if not api.can_call():
                     raise RateLimited(f"Stopping: only {api.remaining} API requests left this hour.")
-                handle(db, api, photo, folder, today, opts, s)
+                loc = known_loc or ""
+                if theme:
+                    loc = known_loc if known_loc is not None else api.location(pid)
+                    if not theme_matches(theme, loc):
+                        s["wrong_place"].append((pid, loc or "no location"))
+                        if seen is not None:
+                            db.execute("DELETE FROM images WHERE id=?", (seen["id"],))
+                        user = photo.get("user") or {}
+                        insert(db, {"source": "unsplash", "source_id": pid, "photographer": user.get("name"),
+                                    "photographer_url": (user.get("links") or {}).get("html"),
+                                    "page_url": (photo.get("links") or {}).get("html"),
+                                    "alt_text": photo.get("alt_description"), "query": opts.query,
+                                    "width": w, "height": h, "downloaded_at": now(), "status": "rejected",
+                                    "reject_reason": f"not in theme {theme['id']}", "location": loc or None,
+                                    "theme": theme["id"]})
+                        db.commit()
+                        continue
+                    if not api.can_call():
+                        raise RateLimited(f"Stopping: only {api.remaining} API requests left this hour.")
+                if seen is not None:
+                    db.execute("DELETE FROM images WHERE id=?", (seen["id"],))
+                handle(db, api, photo, folder, today, opts, s, loc)
             page += 1
         else:
             stop_reason = f"saved {opts.count}"
@@ -394,14 +467,15 @@ def fetch(db: sqlite3.Connection, cfg: dict, opts) -> None:
     report_fetch(s, api, stop_reason, folder)
 
 
-def handle(db, api: Unsplash, photo: dict, folder: Path, today: str, opts, s: dict) -> None:
+def handle(db, api: Unsplash, photo: dict, folder: Path, today: str, opts, s: dict, location: str = "") -> None:
     pid = photo["id"]
     dest = folder / f"{today}_unsplash_{pid}.jpg"
     user = photo.get("user") or {}
     base = {"source": "unsplash", "source_id": pid, "photographer": user.get("name"),
             "photographer_url": (user.get("links") or {}).get("html"), "page_url": (photo.get("links") or {}).get("html"),
             "alt_text": photo.get("alt_description"), "query": opts.query, "width": photo.get("width"),
-            "height": photo.get("height"), "downloaded_at": now()}
+            "height": photo.get("height"), "downloaded_at": now(), "location": location or None,
+            "theme": opts.theme or None}
     api.download(photo, dest)
 
     def reject(reason: str, extra: dict | None = None):
@@ -454,6 +528,10 @@ def report_fetch(s: dict, api: Unsplash, stop_reason: str | None, folder: Path) 
               f"  - Photo by {who} on Unsplash")
     print(f"Skipped, already in the database (by id): {s['skipped_id']}")
     print(f"Skipped before download: {s['too_small']} too small, {s['wrong_orientation']} wrong orientation")
+    if s["wrong_place"]:
+        print(f"Skipped, not tagged as the theme's place on Unsplash: {len(s['wrong_place'])}")
+        for pid, loc in s["wrong_place"]:
+            print(f"  {pid}: {loc}")
     print(f"Rejected as exact duplicates: {len(s['exact'])}")
     for pid, match in s["exact"]:
         print(f"  {pid} = {match}")
@@ -550,9 +628,13 @@ def curate(db: sqlite3.Connection, cfg: dict, scores_path: Path, keep_score: int
             raise InspoError(f"{name} is in the database but its file is gone: {row['file_path']}")
         plan.append((row, score, str(item.get("note", "")).strip(), str(item.get("closest", "")).strip()))
     photos = cfg["photos_dir"]
+
+    def home(row) -> Path:   # a themed photo goes in its theme folder, photos\<theme id>\
+        return photos / row["theme"] if row["theme"] else photos
+
     clashes = [r["file_path"] for r, sc, _, _ in plan if sc >= keep_score
-               and ((photos / Path(r["file_path"]).name).exists()
-                    or (photos / Path(r["file_path"]).with_suffix(".json").name).exists())]
+               and ((home(r) / Path(r["file_path"]).name).exists()
+                    or (home(r) / Path(r["file_path"]).with_suffix(".json").name).exists())]
     if clashes:
         raise InspoError("Not curating: these names already exist in the photos folder (nothing was moved):\n  "
                          + "\n  ".join(Path(c).name for c in clashes))
@@ -560,12 +642,16 @@ def curate(db: sqlite3.Connection, cfg: dict, scores_path: Path, keep_score: int
     for row, score, note, closest in plan:
         src = Path(row["file_path"])
         if score >= keep_score:
-            dest = photos / src.name
+            home(row).mkdir(exist_ok=True)
+            dest = home(row) / src.name
             shutil.move(str(src), str(dest))
             # the licence .json makes the painting pipeline record it as a licensed photo, not your own;
             # the photographer and page are kept in inspo.db
-            dest.with_suffix(".json").write_text(json.dumps({"source": "unsplash", "licence": LICENCE}, indent=2),
-                                                 encoding="utf-8")
+            side = {"source": "unsplash", "licence": LICENCE}
+            if row["theme"]:
+                t = load_theme(cfg, row["theme"])
+                side.update(theme=t["id"], location=f"{', '.join(t['places'])} ({row['location']})")
+            dest.with_suffix(".json").write_text(json.dumps(side, indent=2), encoding="utf-8")
             st = dest.stat()
             set_fields(db, row["id"], {"status": "kept", "file_path": str(dest), "file_mtime": st.st_mtime,
                                        "file_size": st.st_size, "curation_score": score, "curation_note": note,
@@ -581,7 +667,7 @@ def curate(db: sqlite3.Connection, cfg: dict, scores_path: Path, keep_score: int
                                        "reject_reason": "curation"})
         db.commit()
     rejected = len(plan) - len(kept)
-    print(f"Curated {len(plan)}: {len(kept)} kept in {photos}, {rejected} moved to rejected\\.")
+    print(f"Curated {len(plan)}: {len(kept)} kept in {photos} (themed ones in their theme folder), {rejected} moved to rejected\\.")
     if kept:
         print("\nShortlist:")
         for i, (score, name, note, closest, who, url) in enumerate(sorted(kept, key=lambda k: -k[0]), 1):
@@ -676,6 +762,10 @@ def report(db: sqlite3.Connection) -> None:
     for r in q("SELECT query, COUNT(*) n, SUM(status='kept') k FROM images WHERE source='unsplash' "
                "GROUP BY query ORDER BY n DESC"):
         print(f"  \"{r['query']}\": {r['n']} seen, {r['k'] or 0} kept")
+    print("Unsplash photos per theme:")
+    for r in q("SELECT theme, COUNT(*) n, SUM(status='kept') k, SUM(reject_reason LIKE 'not in theme%') w "
+               "FROM images WHERE source='unsplash' AND theme IS NOT NULL GROUP BY theme"):
+        print(f"  {r['theme']}: {r['n']} checked, {r['w'] or 0} wrong place, {r['k'] or 0} kept")
     print("Rejections by reason:")
     for r in q("SELECT reject_reason, COUNT(*) n FROM images WHERE status='rejected' GROUP BY reject_reason ORDER BY n DESC"):
         print(f"  {r['reject_reason']}: {r['n']}")
@@ -697,6 +787,7 @@ def main() -> int:
         ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
         ap.add_argument("query", nargs="?", help="Unsplash search, e.g. \"mountain sunset\"")
         ap.add_argument("--count", type=int, default=d["count"], help="new photos to stage")
+        ap.add_argument("--theme", help="a theme id from sources/themes.toml, e.g. lake-district")
         ap.add_argument("--orientation", choices=["landscape", "portrait", "squarish", "any"], default=d["orientation"])
         ap.add_argument("--min-long-edge", type=int, default=d["min_long_edge"], help="pixels on the long edge")
         ap.add_argument("--threshold", type=int, default=d["threshold"], help="pHash distance counted as a near-duplicate")
@@ -733,6 +824,7 @@ def main() -> int:
         elif opts.query:
             if opts.count < 1:
                 raise InspoError("--count must be at least 1.")
+            opts.theme_def = load_theme(cfg, opts.theme) if opts.theme else None
             fetch(db, cfg, opts)
         else:
             ap.print_help()

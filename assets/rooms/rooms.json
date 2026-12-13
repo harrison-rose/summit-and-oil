@@ -665,8 +665,8 @@
         ]
       ],
       "landscape": {
-        "x": 1603,
-        "y": 862,
+        "x": 1293,
+        "y": 834,
         "w": 612,
         "h": 433
       },
@@ -679,7 +679,7 @@
       "reviewed": true,
       "comment": "",
       "decor_checked": true,
-      "decor_issue": "wood knots in the white planks look like scribbled numbers (3, 6), seen next to the frame in photos 01 and 02 (spotted on 017, 2026-12-11)"
+      "decor_issue": ""
     },
     {
       "id": "cabin-living-06",
@@ -1230,64 +1230,6 @@
       "comment": "",
       "decor_checked": true,
       "decor_issue": ""
-    },
-    {
-      "id": "living-sage-07",
-      "file": "living-sage-07.png",
-      "type": "living",
-      "tags": [
-        "sage-oak-warm",
-        "alpine",
-        "green-gold"
-      ],
-      "palette": [
-        [
-          104,
-          90,
-          68
-        ],
-        [
-          148,
-          134,
-          111
-        ],
-        [
-          65,
-          53,
-          35
-        ],
-        [
-          187,
-          172,
-          152
-        ],
-        [
-          217,
-          215,
-          210
-        ]
-      ],
-      "landscape": {
-        "x": 1666,
-        "y": 1214,
-        "w": 395,
-        "h": 279
-      },
-      "portrait": {
-        "x": 1657,
-        "y": 1098,
-        "w": 279,
-        "h": 395
-      },
-      "furniture": [
-        1115,
-        2246,
-        1634
-      ],
-      "reviewed": true,
-      "comment": "",
-      "decor_checked": true,
-      "decor_issue": "book spines under the moss bowl carry garbled letter-like text, and the bowl almost touches the frame bottom; seen in photo 02 and the pin (spotted on 022, 2026-12-11)"
     },
     {
       "id": "nordic-bedroom-01",

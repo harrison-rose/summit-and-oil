@@ -29,6 +29,7 @@ from .listing_images import art_crop, fit_print
 from .listing_text import ListingTextError, location_for, normalise, parse, place_problems, run_claude
 from .printfiles import SRGB_ICC
 from .room_choice import chosen
+from .themes import load_themes, theme_for
 from .upscale import most_textured_box
 
 
@@ -252,8 +253,9 @@ def check_pin(text: str, cfg: dict, location: str = "") -> list[str]:
         problems.append("description is empty")
     elif len(desc) > pc["description_max"]:
         problems.append(f"description is {len(desc)} characters (max {pc['description_max']})")
-    if board not in pc["boards"]:
-        problems.append(f"board \"{board}\" is not one of: {', '.join(pc['boards'])}")
+    allowed = all_boards(cfg)
+    if board not in allowed:
+        problems.append(f"board \"{board}\" is not one of: {', '.join(allowed)}")
     everything = f"{title}\n{desc}"
     for word in pc["banned"]:
         if word.lower() in everything.lower():
@@ -264,6 +266,11 @@ def check_pin(text: str, cfg: dict, location: str = "") -> list[str]:
     return problems
 
 
+def all_boards(cfg: dict) -> list[str]:
+    """The general boards in config.toml [pinterest], plus each theme's own board."""
+    return list(cfg["pinterest"]["boards"]) + [t.board for t in load_themes().values() if t.board not in cfg["pinterest"]["boards"]]
+
+
 def write_pin_text(design: Path, cfg: dict) -> list[str]:
     """Write pinterest.md with Claude from listing.md. Returns problems left (empty = passed)."""
     listing_path = design / "listing.md"
@@ -271,6 +278,7 @@ def write_pin_text(design: Path, cfg: dict) -> list[str]:
         return ["no listing.md yet, so no pinterest.md"]
     listing = parse(listing_path.read_text(encoding="utf-8"))
     location = location_for(design)
+    theme = theme_for(design)
     pc = cfg["pinterest"]
     places = ", ".join(cfg["listing"].get("place_names", [])[:10])
     place_rule = (f"The painting shows a real place, recorded as: {location}. You may name it, but no other real place."
@@ -279,7 +287,8 @@ def write_pin_text(design: Path, cfg: dict) -> list[str]:
         listing=f"Title: {listing['title']}\nTags: {', '.join(listing['tags'])}\n\n"
                 + listing["description"].split("\nSIZES")[0].strip(),
         title_max=pc["title_max"], description_max=pc["description_max"],
-        boards=", ".join(f'"{b}"' for b in pc["boards"]), place_rule=place_rule)
+        boards=(f'"{theme.board}" (this print is in the {theme.collection} collection)' if theme
+                else ", ".join(f'"{b}"' for b in pc["boards"])), place_rule=place_rule)
     text, problems = "", ["no answer yet"]
     for attempt in range(cfg["listing_text"]["attempts"]):
         ask = prompt if attempt == 0 else (prompt + "\n\nYour previous answer broke these rules:\n"

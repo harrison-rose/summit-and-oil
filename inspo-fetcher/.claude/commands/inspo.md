@@ -1,13 +1,15 @@
 ---
 description: Fetch Unsplash mountain photos, curate them against my paintings, keep the best in photos\
-argument-hint: <query> <count>
+argument-hint: <query> <count> [theme id]
 ---
 
 Fetch and curate inspiration photos for Summit & Oil. Arguments: $ARGUMENTS
 
-1. Split the arguments into a search query and a count: the last word is the count if it's a number,
-   otherwise use 10. Run from C:\Dev\summit-and-oil\inspo-fetcher:
-   `.venv\Scripts\python get_inspo.py "<query>" --count <count>`
+1. Split the arguments into a search query, a count and an optional theme: if the last word is a theme
+   id from C:\Dev\summit-and-oil\sources\themes.toml (alps, lake-district, highlands, dolomites, eryri),
+   it's the theme; then the last number is the count (default 10); the rest is the query.
+   Run from C:\Dev\summit-and-oil\inspo-fetcher:
+   `.venv\Scripts\python get_inspo.py "<query>" --count <count>` (add `--theme <id>` if given)
    Show me the summary. If nothing was saved to staging, stop here and say why.
 
 2. Run `.venv\Scripts\python get_inspo.py --previews`. Look at `_previews\references.jpg` (my paintings)

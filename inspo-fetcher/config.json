@@ -1,7 +1,11 @@
 {
   "photos_dir": "C:/Dev/summit-and-oil/photos",
   "references_dir": "C:/Dev/summit-and-oil/designs",
-  "reference_files": ["source/original.png", "source/finished-4x.png"],
+  "reference_files": [
+    "source/original.png",
+    "source/finished-4x.png"
+  ],
+  "themes_file": "C:/Dev/summit-and-oil/sources/themes.toml",
   "defaults": {
     "count": 10,
     "orientation": "landscape",

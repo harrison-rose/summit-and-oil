@@ -44,6 +44,7 @@ from pipeline.finish import finish_design, master_image
 from pipeline.listing_images import make_code_images, make_room_images
 from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
+from pipeline.themes import choose_section
 from pipeline.room_choice import choose as choose_rooms_for
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.upscale import UpscaleError, compare_models, set_model, upscale
@@ -223,6 +224,18 @@ def process_image(src: Path, designs_dir: Path, cfg: dict, rooms: list[str] | No
                       notes="; ".join(n for n in notes if not n.startswith(("01-02:", "03:"))))
 
 
+def pick_section(design: Path, cfg: dict) -> list[str]:
+    """The design's Etsy shop section (section.json): its theme's, or one Claude picks. A failure is a note."""
+    print("  shop section ...")
+    try:
+        section, why = choose_section(design, cfg)
+    except Exception as e:  # noqa: BLE001 - Claude or a bad answer: the design is still fine
+        print(f"  WARNING: no section chosen ({e}); pick one on the review page")
+        return [f"no section: {e}"]
+    print(f"  section: {section} ({why})")
+    return []
+
+
 def write_text(design: Path, number: str, designs_dir: Path, cfg: dict) -> int:
     """Write listing.md with Claude, report, and record any problem in index.csv notes."""
     print("  listing text (Claude) ...")
@@ -381,6 +394,7 @@ def main() -> int:
         text = cfg["listing_text"]["auto"] and not args.no_text
         if text:
             write_text(design, row["number"], IX.DESIGNS_DIR, cfg)
+        note_on(design, IX.DESIGNS_DIR, pick_section(design, cfg))
         if cfg["pinterest"]["enabled"]:
             note_on(design, IX.DESIGNS_DIR, build_pinterest(design, cfg, rooms, text=text))
         row = next(r for r in IX.read_rows(IX.DESIGNS_DIR) if r["number"] == row["number"])

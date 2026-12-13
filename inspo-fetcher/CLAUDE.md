@@ -10,13 +10,17 @@ keeps a dated record of which photos were used for which print.
 .venv\Scripts\python get_inspo.py --scan                         # fingerprint photos\ (read-only)
 .venv\Scripts\python get_inspo.py "mountain sunset" --count 20   # search, download, check, stage
 .venv\Scripts\python get_inspo.py "snowy peaks" --count 10 --orientation portrait
+.venv\Scripts\python get_inspo.py "lake district" --count 10 --theme lake-district   # only photos tagged there
 .venv\Scripts\python get_inspo.py --previews                     # previews + references sheet
 .venv\Scripts\python get_inspo.py --curate staging\<date>\scores.json
 .venv\Scripts\python get_inspo.py --mark-used <file|path|unsplash:id> --print "024-alpine-lake"
 .venv\Scripts\python get_inspo.py --report | --list-unused | --list-used
 ```
 
-`/inspo <query> <count>` does fetch, previews, scoring, `--curate` and the shortlist in one go.
+`/inspo <query> <count> [theme]` does fetch, previews, scoring, `--curate` and the shortlist in one go.
+Themed keepers go to `photos\<theme id>\` and their listings may name the place: only use `--theme`
+for places in `sources\themes.toml`, and never move a photo into a theme folder by hand unless the
+user says it was taken there.
 
 ## Folders
 

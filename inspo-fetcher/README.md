@@ -42,6 +42,7 @@ C:\Dev\summit-and-oil\photos\
 .venv\Scripts\python get_inspo.py --scan
 .venv\Scripts\python get_inspo.py "mountain sunset" --count 20
 .venv\Scripts\python get_inspo.py "snowy peaks" --count 10 --orientation portrait
+.venv\Scripts\python get_inspo.py "lake district" --count 10 --theme lake-district
 .venv\Scripts\python get_inspo.py --previews
 .venv\Scripts\python get_inspo.py --curate staging\2026-12-11\scores.json
 .venv\Scripts\python get_inspo.py --mark-used 2026-12-11_unsplash_AbC123xYz.jpg --print "024-alpine-lake"
@@ -81,6 +82,15 @@ score each photo against your paintings, keeps the 7+ ones in `photos\`, and giv
 | `--keep-score` | 7 | curation score needed to keep a photo |
 
 Defaults live in `config.json`.
+
+### Themes
+
+`--theme <id>` (a theme in `C:\Dev\summit-and-oil\sources\themes.toml`: alps, lake-district,
+highlands, dolomites, eryri) downloads only photos whose Unsplash location tag is in that place.
+Search results don't include the location, so each candidate costs one extra request (about 2-3
+requests per kept photo, so roughly 15 an hour on the demo limit), and many photos have no tag.
+A photo tagged somewhere else is recorded and skipped next time for that theme. Keepers go to
+`photos\<theme id>\`, with the theme and place in their `.json`, so the listing may name the place.
 
 ### Marking a photo used
 
