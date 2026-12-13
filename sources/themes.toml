@@ -62,6 +62,47 @@ unsplash_tags = ["Chamonix", "Mont Blanc", "Mont-Blanc", "Aiguille du Midi", "Ar
 exclude_tags = ["Courmayeur", "Italy", "Italia", "Switzerland", "Schweiz", "Paris", "Lyon", "Grenoble, France"]
 
 [[theme]]
+id = "italian-alps"
+name = "Italian Alps"
+section = "Italian Alps"
+tag = "italian alps art"
+board = "Italian Alps Art Prints"
+places = ["Italian Alps", "Italy", "Italian", "Alps"]
+# not the bare word "Italy": a photo tagged only "Italy" could be Tuscany or the coast
+unsplash_tags = ["Dolomites", "Dolomiti", "Dolomiten", "South Tyrol", "Südtirol", "Sudtirol", "Alto Adige", "Trentino",
+  "Aosta", "Valle d'Aosta", "Aosta Valley", "Courmayeur", "Cervinia", "Breuil", "Gran Paradiso", "Cogne", "Monte Rosa",
+  "Gressoney", "Val Gardena", "Gröden", "Ortisei", "Selva", "Seceda", "Alpe di Siusi", "Seiser Alm", "Val di Funes",
+  "Villnöss", "Santa Maddalena", "Tre Cime", "Drei Zinnen", "Lavaredo", "Cortina", "Cortina d'Ampezzo", "Lago di Braies",
+  "Pragser Wildsee", "Braies", "Lago di Carezza", "Karersee", "Val di Fassa", "Canazei", "Marmolada", "Sassolungo",
+  "Langkofel", "Sella", "Passo Giau", "Passo Gardena", "Passo Sella", "Passo Pordoi", "Cinque Torri", "Lago di Sorapis",
+  "Sorapiss", "Misurina", "Val di Fiemme", "Val di Sole", "Madonna di Campiglio", "Brenta", "Val Badia", "Alta Badia",
+  "Corvara", "San Cassiano", "Val Pusteria", "Pustertal", "Merano", "Meran", "Val Venosta", "Vinschgau", "Lago di Resia",
+  "Reschensee", "Stelvio", "Stilfser", "Bormio", "Livigno", "Valtellina", "Val Masino", "Valmalenco", "Ponte di Legno",
+  "Tonale", "Adamello", "Belluno", "Agordo", "Civetta", "Pelmo", "Val di Zoldo", "Val Ridanna", "Val Senales",
+  "Bolzano", "Bozen", "Brixen", "Bressanone", "San Candido", "Innichen", "Sesto", "Sexten", "Val Fiscalina",
+  "Macugnaga", "Alagna", "Val d'Ossola", "Formazza", "Sestriere", "Piedmont Alps", "Valle Maira", "Val Varaita"]
+exclude_tags = ["Milan", "Milano", "Turin", "Torino", "Venice", "Venezia", "Rome", "Roma", "Florence", "Firenze",
+  "Tuscany", "Toscana", "Lake Como", "Lago di Como", "Bellagio", "Varenna", "Lake Garda", "Lago di Garda", "Sirmione",
+  "Switzerland", "Schweiz", "Austria", "Österreich", "France"]
+
+[[theme]]
+id = "albanian-alps"
+name = "Albanian Alps"
+section = "Albanian Alps"
+tag = "albanian alps art"
+board = "Albanian Alps Art Prints"
+places = ["Albanian Alps", "Albania", "Albanian", "Alps", "Accursed Mountains", "Prokletije"]
+# Albania only: the range also runs into Montenegro and Kosovo, where "Albania" in a listing would be wrong
+unsplash_tags = ["Theth", "Thethi", "Valbona", "Valbonë", "Valbone", "Vermosh", "Lepushë", "Lepushe", "Kelmend",
+  "Albanian Alps", "Alpet Shqiptare", "Accursed Mountains", "Bjeshkët e Nemuna", "Bjeshket e Nemuna", "Prokletije",
+  "Maja Jezercë", "Maja Jezerce", "Jezerca", "Radohima", "Arapi", "Maja e Arapit", "Blue Eye of Theth", "Syri i Kaltër",
+  "Grunas", "Ndërlysaj", "Nderlysaj", "Rragam", "Valbona Pass", "Qafa e Valbonës", "Koman", "Lake Koman",
+  "Liqeni i Komanit", "Fierza", "Fierzë", "Bajram Curri", "Tropojë", "Tropoja", "Dragobi", "Boga", "Bogë", "Razma",
+  "Shala", "Shalë", "Dukagjin", "Kukës", "Kukes", "Gjallica", "Korab", "Mount Korab"]
+exclude_tags = ["Montenegro", "Crna Gora", "Kosovo", "Kosova", "Tirana", "Tiranë", "Durrës", "Durres", "Sarandë",
+  "Saranda", "Ksamil", "Vlorë", "Vlore", "Berat", "Gjirokastër", "Shkodër, Albania", "Shkoder, Albania"]
+
+[[theme]]
 id = "lake-district"
 name = "The Lake District"
 section = "Lake District"

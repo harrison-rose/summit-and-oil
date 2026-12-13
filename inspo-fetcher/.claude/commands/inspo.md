@@ -6,7 +6,7 @@ argument-hint: <query> <count> [theme id]
 Fetch and curate inspiration photos for Summit & Oil. Arguments: $ARGUMENTS
 
 1. Split the arguments into a search query, a count and an optional theme: if the last word is a theme
-   id from C:\Dev\summit-and-oil\sources\themes.toml (alps, swiss-alps, french-alps, lake-district, highlands, dolomites, eryri),
+   id from C:\Dev\summit-and-oil\sources\themes.toml (alps, swiss-alps, french-alps, italian-alps, albanian-alps, lake-district, highlands, dolomites, eryri),
    it's the theme; then the last number is the count (default 10); the rest is the query.
    Run from C:\Dev\summit-and-oil\inspo-fetcher:
    `.venv\Scripts\python get_inspo.py "<query>" --count <count>` (add `--theme <id>` if given)
