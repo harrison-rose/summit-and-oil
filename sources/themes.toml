@@ -29,6 +29,20 @@ scenes = [
 ]
 
 [[theme]]
+id = "swiss-alps"
+name = "Swiss Alps"
+section = "Swiss Alps"
+tag = "swiss alps art"
+board = "Swiss Alps Art Prints"
+places = ["Swiss Alps", "Switzerland", "Swiss", "Alps"]
+unsplash_tags = ["Switzerland", "Schweiz", "Suisse", "Svizzera", "Swiss", "Zermatt", "Matterhorn", "Grindelwald",
+  "Lauterbrunnen", "Wengen", "Murren", "Mürren", "Interlaken", "Jungfrau", "Eiger", "Bernese Oberland", "Berner Oberland",
+  "Kandersteg", "Oeschinen", "Saas-Fee", "Saas Fee", "Valais", "Wallis", "Engadin", "St. Moritz", "Sankt Moritz",
+  "Pontresina", "Davos", "Arosa", "Verbier", "Appenzell", "Säntis", "Seealpsee", "Pilatus", "Rigi", "Titlis",
+  "Engelberg", "Brienz", "Thun", "Gornergrat", "Riffelsee", "Aletsch", "Graubünden", "Grisons", "Ticino"]
+exclude_tags = ["Zurich", "Zürich", "Geneva", "Genève", "Basel", "Bern, Switzerland", "Lausanne", "Swiss Cottage"]
+
+[[theme]]
 id = "lake-district"
 name = "The Lake District"
 section = "Lake District"
