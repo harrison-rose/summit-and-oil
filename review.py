@@ -472,13 +472,23 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"error": "unknown action"}, 404)
 
 
+class QuietServer(ThreadingHTTPServer):
+    """Don't print a traceback when the browser drops a request (a reload, a closed tab, an image
+    it stopped loading): Windows reports that as WinError 10053/10054 and it is harmless."""
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")
     args = ap.parse_args()
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+        server = QuietServer(("127.0.0.1", args.port), Handler)
     except OSError:
         print(f"Port {args.port} is busy: is the review page already running? Try --port {args.port + 1}")
         return 1

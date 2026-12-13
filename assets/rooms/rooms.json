@@ -793,59 +793,6 @@
       "decor_issue": ""
     },
     {
-      "id": "hallway-sage-02",
-      "file": "hallway-sage-02.png",
-      "type": "hallway",
-      "tags": [
-        "sage-oak-warm",
-        "alpine",
-        "green-gold"
-      ],
-      "palette": [
-        [
-          218,
-          219,
-          219
-        ],
-        [
-          189,
-          190,
-          185
-        ],
-        [
-          121,
-          117,
-          104
-        ],
-        [
-          153,
-          152,
-          141
-        ],
-        [
-          87,
-          75,
-          60
-        ]
-      ],
-      "landscape": {
-        "x": 607,
-        "y": 454,
-        "w": 541,
-        "h": 383
-      },
-      "portrait": null,
-      "furniture": [
-        741,
-        1743,
-        1030
-      ],
-      "reviewed": true,
-      "comment": "",
-      "decor_checked": true,
-      "decor_issue": "plants along the bottom look distorted and broken up, seen in photo 03 (spotted on 028, 2026-12-13)"
-    },
-    {
       "id": "hallway-sage-03",
       "file": "hallway-sage-03.png",
       "type": "hallway",
@@ -1287,7 +1234,7 @@
       "reviewed": true,
       "comment": "",
       "decor_checked": true,
-      "decor_issue": ""
+      "decor_issue": "Pillows smeared into a grey blob where they meet at the headboard (spotted on 047, 2026-12-13)"
     },
     {
       "id": "nordic-bedroom-02",
@@ -1749,64 +1696,6 @@
       "decor_issue": ""
     },
     {
-      "id": "nordic-living-03",
-      "file": "nordic-living-03.png",
-      "type": "living",
-      "tags": [
-        "nordic-white",
-        "snow",
-        "cool-blue"
-      ],
-      "palette": [
-        [
-          198,
-          200,
-          202
-        ],
-        [
-          173,
-          175,
-          177
-        ],
-        [
-          219,
-          223,
-          228
-        ],
-        [
-          142,
-          136,
-          132
-        ],
-        [
-          92,
-          78,
-          68
-        ]
-      ],
-      "landscape": {
-        "x": 1407,
-        "y": 983,
-        "w": 623,
-        "h": 441
-      },
-      "portrait": {
-        "x": 1419,
-        "y": 801,
-        "w": 441,
-        "h": 624
-      },
-      "furniture": [
-        407,
-        2190,
-        1646
-      ],
-      "reviewed": true,
-      "comment": "",
-      "decor_checked": true,
-      "decor_issue": "two other framed prints hang beside the spot, so photos would show more than one print (spotted on 028, 2026-12-13)"
-    },
-    {
       "id": "slate-living-01",
       "file": "slate-living-01.png",
       "type": "living",
@@ -1970,122 +1859,6 @@
       "comment": "",
       "decor_checked": true,
       "decor_issue": ""
-    },
-    {
-      "id": "slate-office-01",
-      "file": "slate-office-01.png",
-      "type": "office",
-      "tags": [
-        "slate-navy",
-        "dramatic",
-        "dusk"
-      ],
-      "palette": [
-        [
-          37,
-          39,
-          42
-        ],
-        [
-          72,
-          73,
-          77
-        ],
-        [
-          123,
-          110,
-          102
-        ],
-        [
-          219,
-          220,
-          217
-        ],
-        [
-          166,
-          160,
-          155
-        ]
-      ],
-      "landscape": {
-        "x": 1686,
-        "y": 837,
-        "w": 616,
-        "h": 436
-      },
-      "portrait": {
-        "x": 1777,
-        "y": 656,
-        "w": 436,
-        "h": 617
-      },
-      "furniture": [
-        1268,
-        2721,
-        1493
-      ],
-      "reviewed": true,
-      "comment": "",
-      "decor_checked": true,
-      "decor_issue": "desk items are distorted at full size: floating lamp base, warped blank book, copper bowl melting into the books, torn planter (spotted on 034, 2026-12-13)"
-    },
-    {
-      "id": "slate-office-02",
-      "file": "slate-office-02.png",
-      "type": "office",
-      "tags": [
-        "slate-navy",
-        "dramatic",
-        "dusk"
-      ],
-      "palette": [
-        [
-          50,
-          51,
-          55
-        ],
-        [
-          92,
-          90,
-          92
-        ],
-        [
-          192,
-          188,
-          184
-        ],
-        [
-          154,
-          142,
-          133
-        ],
-        [
-          229,
-          229,
-          228
-        ]
-      ],
-      "landscape": {
-        "x": 1361,
-        "y": 645,
-        "w": 611,
-        "h": 432
-      },
-      "portrait": {
-        "x": 1450,
-        "y": 466,
-        "w": 432,
-        "h": 611
-      },
-      "furniture": [
-        946,
-        2387,
-        1296
-      ],
-      "reviewed": true,
-      "comment": "",
-      "decor_checked": true,
-      "decor_issue": "the potted plant on the desk is garbled and smeared at full size, seen in photo 03 (spotted on 031, 2026-12-13)"
     },
     {
       "id": "stone-hallway-01",

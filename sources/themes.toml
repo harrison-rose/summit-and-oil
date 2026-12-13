@@ -86,6 +86,29 @@ exclude_tags = ["Milan", "Milano", "Turin", "Torino", "Venice", "Venezia", "Rome
   "Switzerland", "Schweiz", "Austria", "Österreich", "France"]
 
 [[theme]]
+id = "austrian-alps"
+name = "Austrian Alps"
+section = "Austrian Alps"
+tag = "austrian alps art"
+board = "Austrian Alps Art Prints"
+places = ["Austrian Alps", "Austria", "Austrian", "Alps", "Tyrol", "Tirol"]
+# not the bare word "Austria": a photo tagged only "Austria" could be Vienna or the Danube
+unsplash_tags = ["Tyrol", "Tirol", "Innsbruck", "Zillertal", "Mayrhofen", "Hintertux", "Ötztal", "Otztal", "Sölden",
+  "Solden", "Obergurgl", "Vent", "Stubai", "Stubaital", "Neustift", "Kaunertal", "Pitztal", "Paznaun", "Ischgl", "Galtür",
+  "Arlberg", "St. Anton", "Sankt Anton", "Lech", "Zürs", "Kitzbühel", "Kitzbuhel", "Wilder Kaiser", "Kaisergebirge",
+  "Ellmau", "Söll", "Achensee", "Seefeld", "Leutasch", "Ehrwald", "Zugspitze", "Lermoos", "Tannheim", "Tannheimer Tal",
+  "Plansee", "Reutte", "Lechtal", "Karwendel", "Hallstatt", "Dachstein", "Gosau", "Gosausee", "Salzkammergut",
+  "Wolfgangsee", "St. Wolfgang", "Traunsee", "Grundlsee", "Altaussee", "Bad Ischl", "Obertraun", "Zell am See",
+  "Kaprun", "Saalbach", "Hinterglemm", "Hohe Tauern", "Grossglockner", "Großglockner", "Heiligenblut", "Gastein",
+  "Bad Gastein", "Rauris", "Krimml", "Pinzgau", "Pongau", "Werfen", "Hochkönig", "Hochkonig", "Filzmoos",
+  "Flachau", "Obertauern", "Schladming", "Ramsau", "Gesäuse", "Gesause", "Lienz", "Osttirol", "East Tyrol", "Matrei",
+  "Kals", "Defereggen", "Nassfeld", "Weissensee", "Montafon", "Bregenzerwald", "Kleinwalsertal", "Silvretta",
+  "Vorarlberg", "Rätikon", "Großes Walsertal", "Eng Alm", "Engalm", "Hinterriß", "Tauplitz", "Bad Mitterndorf", "Innergschlöß", "Innergschloss", "Silbertal", "Großarl", "Hüttschlag", "Gerlos", "Tux", "Galtenberg", "Serfaus", "Fiss", "Nauders", "Kühtai", "Alpbach", "Wildschönau"]
+exclude_tags = ["Vienna", "Wien", "Graz", "Linz", "Danube", "Donau", "Wachau", "Germany", "Deutschland", "Bavaria",
+  "Bayern", "Garmisch", "Switzerland", "Schweiz", "Italy", "Italia", "South Tyrol", "Südtirol", "Alto Adige",
+  "Bolzano", "Bozen", "Merano"]
+
+[[theme]]
 id = "albanian-alps"
 name = "Albanian Alps"
 section = "Albanian Alps"
