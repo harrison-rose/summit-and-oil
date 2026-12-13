@@ -43,6 +43,25 @@ unsplash_tags = ["Switzerland", "Schweiz", "Suisse", "Svizzera", "Swiss", "Zerma
 exclude_tags = ["Zurich", "Zürich", "Geneva", "Genève", "Basel", "Bern, Switzerland", "Lausanne", "Swiss Cottage"]
 
 [[theme]]
+id = "french-alps"
+name = "French Alps"
+section = "French Alps"
+tag = "french alps art"
+board = "French Alps Art Prints"
+places = ["French Alps", "France", "French", "Alps"]
+# not the bare word "France": a photo tagged only "France" could be the Pyrenees or Provence
+unsplash_tags = ["Chamonix", "Mont Blanc", "Mont-Blanc", "Aiguille du Midi", "Argentière", "Argentiere", "Les Houches",
+  "Lac Blanc", "Haute-Savoie", "Haute Savoie", "Savoie", "Savoy", "Annecy", "Megève", "Megeve", "Morzine", "Avoriaz",
+  "Val d'Isère", "Val d'Isere", "Tignes", "Courchevel", "Méribel", "Meribel", "Les Arcs", "La Plagne", "Vanoise",
+  "Écrins", "Ecrins", "La Grave", "Briançon", "Briancon", "Hautes-Alpes", "Isère", "Vercors", "Chartreuse", "Queyras",
+  "Alpe d'Huez", "Les Deux Alpes", "Lac de Roselend", "Beaufort", "Aravis", "La Clusaz", "Le Grand-Bornand",
+  "Saint-Gervais", "Lac d'Annecy", "Mer de Glace", "Col du Galibier", "Galibier", "Alpes-de-Haute-Provence", "Mercantour",
+  "Flaine", "Valloire", "Chambéry", "Chambery", "Les Gets", "Les Menuires", "Val Thorens", "Samoëns", "Samoens", "Châtel",
+  "Les Contamines", "Pralognan", "Bessans", "Val Cenis", "Maurienne", "Tarentaise", "Bauges", "Sixt", "Passy",
+  "Combloux", "Cordon", "Arâches", "Bourg-Saint-Maurice", "Peisey", "Champagny", "Abondance", "Morillon"]
+exclude_tags = ["Courmayeur", "Italy", "Italia", "Switzerland", "Schweiz", "Paris", "Lyon", "Grenoble, France"]
+
+[[theme]]
 id = "lake-district"
 name = "The Lake District"
 section = "Lake District"
