@@ -48,7 +48,7 @@ from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
 from pipeline.themes import choose_section
 from pipeline.room_choice import choose as choose_rooms_for
-from pipeline.split import SplitError, split_files, twin_info
+from pipeline.split import SplitError, is_twin, split_files, twin_info
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.openai_paint import OpenAIPaintError
 from pipeline.orientations import flip, has_both, make_other, orientation_of, other_dir, source_original
@@ -349,7 +349,7 @@ def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
         return 1
     print(f"Rebuilding listing images for {design.name} ...")
     notes = build_listing_images(design, cfg, rooms, closeup, fresh_rooms=True)
-    if cfg["pinterest"]["enabled"]:
+    if cfg["pinterest"]["enabled"] and not is_twin(design):   # a split-off orientation has no pins
         notes += build_pinterest(design, cfg, text=False)     # the pin follows the new hero room
     for n in notes:
         print(f"  {n}")
