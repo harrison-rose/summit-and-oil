@@ -27,7 +27,7 @@ import sys
 
 from pipeline import index as IX
 from pipeline import load_config
-from pipeline.etsy import EtsyError, send_design, set_section, set_stock, update_design
+from pipeline.etsy import EtsyError, inventory, send_design, set_section, set_stock, update_design
 from pipeline.listing_text import check_design
 
 DESIGNS = IX.DESIGNS_DIR
@@ -68,7 +68,8 @@ def stock(numbers: list[str], cfg: dict) -> int:
             if design is None:
                 raise EtsyError("no such design")
             set_stock(design, cfg)
-            print(f"{number}: stock {cfg['etsy']['quantity_per_option']}, 12 options and prices set")
+            options = len(inventory(cfg, design)["products"])
+            print(f"{number}: stock {cfg['etsy']['quantity_per_option']}, {options} options and prices set")
         except EtsyError as e:
             print(f"{number}: ERROR {e}")
             failed += 1
