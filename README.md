@@ -433,6 +433,13 @@ Connecting the pipeline to your shop is done once. Etsy's API is free; normal li
    - a **delivery (shipping) profile** for free tracked UK delivery,
    - a **processing profile**: made to order, 1–2 days (matching "dispatched in 1–2 working days"),
    - **PrintShrimp** as a **production partner**.
+
+   **SKUs and PrintShrimp:** every option on a listing (each size and frame) carries the same SKU,
+   one per design: `SO-001`, `SO-045` and so on (`design_sku` in `pipeline/etsy.py`; a design can
+   override it with a one-line `sku.txt`). In PrintShrimp, each design is a product with that SKU
+   and its A4, A3 and A2 print files; PrintShrimp reads the size and frame colour from the order,
+   and framed and unframed prints use the same files. An order with no matching product shows
+   "No product found": use **Add Image** to pick the file before paying.
 5. Connect:
    ```
    .venv\Scripts\python etsy_setup.py
@@ -580,8 +587,10 @@ centre exactly as painted: about £0.05 a design, inside the monthly budget.
 
 - `designs\NNN-name\source\other\` holds the second version; check its `finish-compare.jpg` too.
 - Print files: `A4-landscape.jpg`, `A4-portrait.jpg` and so on, for each size.
-- Etsy: the Size option lists "A4 Landscape" and "A4 Portrait" etc. (24 options, same prices,
-  SKUs like `A3-PORTRAIT-OAK`).
+- Etsy: the Size option lists "A4 Landscape" and "A4 Portrait" etc. (24 options, same prices).
+  PrintShrimp can't tell the two apart (one SKU, one file per size), so these listings are being
+  split into a landscape listing and a separate portrait one; until then, a portrait order needs
+  **Add Image** in PrintShrimp with the matching `-portrait` print file.
 - Two extra listing photos: `10-landscape-or-portrait.jpg` and `11-portrait-room.jpg` (or `-landscape-`).
 - `process.py --single` makes one orientation only; `both = false` in `[orientations]` turns it off.
   Existing listings are unchanged.

@@ -262,19 +262,29 @@ def save_shop_section(values: dict) -> None:
 
 # ---------- sending a design ----------
 
-def size_options(cfg: dict, both: bool) -> list[tuple[str, str, str]]:
-    """(paper size, Size label, SKU stem) for each Size option. A design in both orientations gets
-    "A4 Landscape - 29.7 x 21 cm" / "A4 Portrait - 21 x 29.7 cm" and SKUs A4-LANDSCAPE / A4-PORTRAIT."""
+def design_sku(design: Path) -> str:
+    """The one SKU on every option of a design's listing, which PrintShrimp matches to the product
+    holding that design's print files: SO-045, or the "sku" saved in the design's sku.txt (a split-off
+    portrait listing is SO-045-P). PrintShrimp reads the size and frame from the order itself."""
+    saved = design / "sku.txt"
+    if saved.exists() and saved.read_text(encoding="utf-8").strip():
+        return saved.read_text(encoding="utf-8").strip()
+    return f"SO-{design.name[:3]}"
+
+
+def size_options(cfg: dict, both: bool) -> list[tuple[str, str]]:
+    """(paper size, Size label) for each Size option. A design in both orientations gets
+    "A4 Landscape - 29.7 x 21 cm" / "A4 Portrait - 21 x 29.7 cm"."""
     out = []
     for size, label in cfg["etsy"]["sizes"].items():
         if not both:
-            out.append((size, label, size))
+            out.append((size, label))
             continue
         name, _, dims = label.partition(" - ")
         short, _, rest = dims.partition(" x ")
         long_, _, unit = rest.partition(" ")
-        out.append((size, f"{name} Landscape - {long_} x {short} {unit}".strip(), f"{size}-LANDSCAPE"))
-        out.append((size, f"{name} Portrait - {dims}", f"{size}-PORTRAIT"))
+        out.append((size, f"{name} Landscape - {long_} x {short} {unit}".strip()))
+        out.append((size, f"{name} Portrait - {dims}"))
     return out
 
 
@@ -292,15 +302,17 @@ def check_image_count(design: Path, images: list[Path], cfg: dict) -> None:
 
 def inventory(cfg: dict, design: Path | None = None) -> dict:
     """Each size, unframed or in each frame colour, priced from [prices_gbp]: 12 products, or 24 for a
-    design offered in landscape and portrait (source/other/), at the same prices."""
+    design offered in landscape and portrait (source/other/), at the same prices. Every option
+    carries the design's one SKU (design_sku), as PrintShrimp needs."""
     from .orientations import has_both
     e, prices, shop = cfg["etsy"], cfg["prices_gbp"], cfg["etsy"]["shop"]
+    sku = design_sku(design) if design else ""
     products = []
-    for size, size_label, sku in size_options(cfg, bool(design and has_both(design))):
+    for size, size_label in size_options(cfg, bool(design and has_both(design))):
         for frame, frame_label in e["frames"].items():
             price = prices["unframed" if frame == "unframed" else "framed"][size]
             products.append({
-                "sku": f"{sku}-{frame}".upper(),
+                "sku": sku,
                 "property_values": [
                     {"property_id": SIZE_PROP, "property_name": "Size", "value_ids": [], "values": [size_label]},
                     {"property_id": FRAME_PROP, "property_name": "Frame", "value_ids": [], "values": [frame_label]}],
@@ -308,7 +320,7 @@ def inventory(cfg: dict, design: Path | None = None) -> dict:
                                "readiness_state_id": shop["processing_profile_id"]}],
             })
     return {"products": products, "price_on_property": [SIZE_PROP, FRAME_PROP],
-            "quantity_on_property": [], "sku_on_property": [SIZE_PROP, FRAME_PROP]}
+            "quantity_on_property": [], "sku_on_property": []}
 
 
 def editor_url(listing_id: int | str) -> str:
