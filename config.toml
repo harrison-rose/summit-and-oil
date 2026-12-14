@@ -50,8 +50,8 @@ variety_penalty = 6.0     # ... and add this to a room's colour distance for eac
 
 # Used for Etsy variations (build step 12). Never written into listing.md descriptions.
 [prices_gbp]
-unframed = { A4 = 18, A3 = 20, A2 = 28 }   # every order now ships tracked
-framed = { A4 = 39, A3 = 55, A2 = 79 }
+unframed = { A4 = 17.95, A3 = 19.95, A2 = 27.95 }   # every order ships tracked (A4 includes PrintShrimp's £2.40 Tracking Upgrade)
+framed = { A4 = 44.95, A3 = 54.95, A2 = 78.95 }
 
 [brand]
 cream = "#F5F1E8"
