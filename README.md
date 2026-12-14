@@ -440,6 +440,18 @@ Connecting the pipeline to your shop is done once. Etsy's API is free; normal li
    and its A4, A3 and A2 print files; PrintShrimp reads the size and frame colour from the order,
    and framed and unframed prints use the same files. An order with no matching product shows
    "No product found": use **Add Image** to pick the file before paying.
+
+   To gather the files for new PrintShrimp products:
+   ```
+   .venv\Scripts\python export_printshrimp.py
+   ```
+   It makes `Downloads\summit-and-oil-printshrimp-YYYY-MM-DD\` with one folder per product, named by
+   its SKU (`SO-001\A4.jpg`, `A3.jpg`, `A2.jpg`), and a `PRODUCTS.md` checklist with each SKU, a
+   product name and the Etsy link. Create each product in PrintShrimp with exactly that SKU and its
+   three files, then mark them done, e.g. `export_printshrimp.py --uploaded 1 12 13` (their status
+   becomes `printshrimp`, so they aren't exported again). `--list` shows which live designs still
+   need a product. A listing that still offers landscape and portrait together is skipped, because
+   PrintShrimp holds one file per size and a portrait order would print the landscape file.
 5. Connect:
    ```
    .venv\Scripts\python etsy_setup.py
@@ -588,9 +600,18 @@ centre exactly as painted: about £0.05 a design, inside the monthly budget.
 - `designs\NNN-name\source\other\` holds the second version; check its `finish-compare.jpg` too.
 - Print files: `A4-landscape.jpg`, `A4-portrait.jpg` and so on, for each size.
 - Etsy: the Size option lists "A4 Landscape" and "A4 Portrait" etc. (24 options, same prices).
-  PrintShrimp can't tell the two apart (one SKU, one file per size), so these listings are being
-  split into a landscape listing and a separate portrait one; until then, a portrait order needs
-  **Add Image** in PrintShrimp with the matching `-portrait` print file.
+  PrintShrimp can't tell the two apart (one SKU, one file per size), so split each such design into
+  two listings:
+  ```
+  .venv\Scripts\python process.py --split 45
+  ```
+  The design keeps its main orientation, number, Etsy listing and SKU (`SO-045`); its print files
+  become `A4.jpg` ... and its photos the usual 9. The other orientation becomes a new design,
+  e.g. `049-<name>-portrait`, with its own SKU (`SO-045-P`, in `sku.txt`), print files, photos,
+  video and listing text (with "Vertical" or "Portrait" in the title), in the same shop section and
+  with no Pinterest pins. `twin.json` links the two. Then update the main listing and approve the new
+  one: `send_to_etsy.py --update 45`, which also removes the old photos 10 and 11 on Etsy. If a split
+  stops part-way, run the same `--split` again to finish it.
 - Two extra listing photos: `10-landscape-or-portrait.jpg` and `11-portrait-room.jpg` (or `-landscape-`).
 - `process.py --single` makes one orientation only; `both = false` in `[orientations]` turns it off.
   Existing listings are unchanged.

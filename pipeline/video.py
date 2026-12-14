@@ -67,7 +67,8 @@ class Stage:
         W, H = self.size
         x0 = min(max(cx - side / 2, 0), W - side)
         y0 = min(max(cy - side / 2, 0), H - side)
-        box = (x0 * k, y0 * k, (x0 + side) * k, (y0 + side) * k)
+        # a halved level is floor(W / 2) wide, so an odd size can put the box half a pixel outside it
+        box = (x0 * k, y0 * k, min((x0 + side) * k, im.width), min((y0 + side) * k, im.height))
         return im.resize((self.out, self.out), Image.LANCZOS, box=box)
 
 

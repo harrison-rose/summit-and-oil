@@ -440,6 +440,11 @@ def update_design(design: Path, cfg: dict, log=print) -> dict:
         alt = f"{listing['title'][:400]} - {img.stem.split('-', 1)[-1].replace('-', ' ')}"
         api.call("POST", f"/v3/application/shops/{sid}/listings/{lid}/images",
                  form={"rank": rank, "overwrite": "true", "alt_text": alt}, files={"image": img})
+    # fewer photos than before (e.g. a split design going from 11 to 9): remove the extra ones
+    for extra in api.call("GET", f"/v3/application/listings/{lid}/images").get("results", []):
+        if extra.get("rank", 0) > len(images):
+            log(f"  removing old image {extra['rank']} ...")
+            api.call("DELETE", f"/v3/application/shops/{sid}/listings/{lid}/images/{extra['listing_image_id']}")
 
     log("  setting sizes, frames and prices ...")
     api.call("PUT", f"/v3/application/listings/{lid}/inventory", body=inventory(cfg, design))

@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from pipeline import index as IX
+from pipeline.split import is_twin
 
 DESIGNS = IX.DESIGNS_DIR
 EXPORTED = DESIGNS / "_pins-exported.json"
@@ -53,7 +54,8 @@ def main() -> int:
     if args.numbers:
         wanted = [f"{int(n):03d}" for n in args.numbers]
     else:
-        wanted = [n for n, r in sorted(rows.items()) if r["status"] in LIVE and (args.all or n not in done)]
+        wanted = [n for n, r in sorted(rows.items()) if r["status"] in LIVE and (args.all or n not in done)
+                  and not is_twin(IX.find_design(n, DESIGNS) or DESIGNS)]   # a split-off orientation has no pins
     if not wanted:
         print("Nothing new to export: every listed design's pins have been exported already.\n"
               "  Use --all for every listed design, or name designs, e.g. python export_pins.py 014 16")

@@ -298,8 +298,22 @@ Rules:
 - {place_rule}{theme_rule(theme, cfg)}
 - Never write {banned}, and no prices anywhere.
 - Don't invent details that aren't visible or stated here (paper weight, inks, "museum quality",
-  "hand-signed", artist stories and so on).
+  "hand-signed", artist stories and so on).{twin_rule(design)}
 """
+
+
+def twin_rule(design: Path) -> str:
+    """For the second orientation of a painting, sold as its own listing (pipeline/split.py)."""
+    from .split import twin_info
+    info = twin_info(design)
+    if not info.get("of"):
+        return ""
+    o = info.get("orientation", "portrait")
+    word = "Vertical" if o == "portrait" else "Horizontal"
+    return (f"\n- This is the {o} ({'tall' if o == 'portrait' else 'wide'}) version of a painting that is also sold "
+            f"as a separate listing in the other orientation. Put \"{o.title()}\" or \"{word}\" in the title "
+            f"(e.g. \"... {word} Mountain Wall Art ...\") and include one tag such as \"{word.lower()} wall art\" "
+            f"or \"{o} wall art\", so buyers searching for that shape find it.")
 
 
 def run_claude(prompt: str, cfg: dict, tools: str = "Read") -> str:

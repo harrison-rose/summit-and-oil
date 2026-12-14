@@ -48,6 +48,7 @@ from pipeline.listing_text import ListingTextError, write_listing
 from pipeline.pinterest import add_to_listings, make_gallery, make_pinterest
 from pipeline.themes import choose_section
 from pipeline.room_choice import choose as choose_rooms_for
+from pipeline.split import SplitError, split_files, twin_info
 from pipeline.printfiles import a_ratio_crop, make_print_files
 from pipeline.openai_paint import OpenAIPaintError
 from pipeline.orientations import flip, has_both, make_other, orientation_of, other_dir, source_original
@@ -361,6 +362,49 @@ def redo(number: str, designs_dir: Path, cfg: dict, rooms: list[str] | None,
     return 0
 
 
+def split(numbers: list[str], designs_dir: Path, cfg: dict) -> int:
+    """Split two-orientation designs into one listing per orientation (pipeline/split.py)."""
+    failed = 0
+    for number in numbers:
+        design = IX.find_design(number, designs_dir)
+        if design is None:
+            print(f"No design {int(number):03d}")
+            failed += 1
+            continue
+        done_twin = twin_info(design).get("twin")
+        twin = IX.find_design(done_twin, designs_dir) if done_twin else None
+        if twin is not None and (twin / "listing.md").exists():
+            print(f"{design.name} is already split ({twin.name})")
+            continue
+        if twin is None:
+            print(f"Splitting {design.name} ...")
+            try:
+                twin = split_files(design, designs_dir, cfg)
+            except SplitError as e:
+                print(f"  ERROR: {e}")
+                failed += 1
+                continue
+            print(f"  {twin.name}: the {twin.name.rsplit('-', 1)[-1]} version, SKU "
+                  f"{(twin / 'sku.txt').read_text(encoding='utf-8').strip()}")
+            print(f"  {design.name}: rebuilding its 9 listing photos (same rooms) ...")
+            for n in build_listing_images(design, cfg, None, None):
+                print(f"    {n}")
+        else:
+            print(f"Finishing the split of {design.name} into {twin.name} ...")
+        print(f"  {twin.name}: listing photos ...")
+        notes = build_listing_images(twin, cfg, None, None)
+        for n in notes:
+            print(f"    {n}")
+        base = {r["number"]: r for r in IX.read_rows(designs_dir)}[twin.name[:3]]["notes"]
+        IX.update_row(twin.name[:3], designs_dir, notes="; ".join(
+            [base] + [n for n in notes if not n.startswith(("01-02:", "03:", "11:"))]))
+        if write_text(twin, twin.name[:3], designs_dir, cfg):
+            failed += 1
+        print(f"  done: {twin.name} is ready to review; {design.name} needs: python send_to_etsy.py --update "
+              f"{int(design.name[:3])}")
+    return 1 if failed else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--compare-models", action="store_true",
@@ -377,6 +421,8 @@ def main() -> int:
     ap.add_argument("--refinish", metavar="NNN", help="re-apply the finish to an existing design")
     ap.add_argument("--closeup", metavar="X,Y", help="top-left of the texture close-up, in upscale pixels")
     ap.add_argument("--no-video", action="store_true", help="don't make the Etsy listing video")
+    ap.add_argument("--split", metavar="NNN,NNN",
+                    help="split two-orientation designs into one listing per orientation (for PrintShrimp)")
     ap.add_argument("--media", metavar="NNN,NNN", help="(re)make the video, pins and pinterest.md of existing designs")
     ap.add_argument("--no-pins", action="store_true", help="don't make Pinterest pins and pinterest.md")
     ap.add_argument("--gallery", metavar="NNN,NNN,NNN", help="a gallery wall of 3 approved designs (--rooms ID to pick the room)")
@@ -412,6 +458,8 @@ def main() -> int:
 
     if args.gallery:
         return gallery([n.strip() for n in args.gallery.split(",") if n.strip()], cfg, rooms, args.add_to_listings)
+    if args.split:
+        return split([n.strip() for n in args.split.split(",") if n.strip()], IX.DESIGNS_DIR, cfg)
     if args.media:
         return media([n.strip() for n in args.media.split(",") if n.strip()], IX.DESIGNS_DIR, cfg, rooms)
     if args.text:

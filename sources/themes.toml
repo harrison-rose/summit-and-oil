@@ -91,7 +91,7 @@ name = "Austrian Alps"
 section = "Austrian Alps"
 tag = "austrian alps art"
 board = "Austrian Alps Art Prints"
-places = ["Austrian Alps", "Austria", "Austrian", "Alps", "Tyrol", "Tirol"]
+places = ["Austrian Alps", "Austria", "Austrian", "Alps"]   # not Tyrol: only photos tagged there are in Tyrol
 # not the bare word "Austria": a photo tagged only "Austria" could be Vienna or the Danube
 unsplash_tags = ["Tyrol", "Tirol", "Innsbruck", "Zillertal", "Mayrhofen", "Hintertux", "Ötztal", "Otztal", "Sölden",
   "Solden", "Obergurgl", "Vent", "Stubai", "Stubaital", "Neustift", "Kaunertal", "Pitztal", "Paznaun", "Ischgl", "Galtür",
