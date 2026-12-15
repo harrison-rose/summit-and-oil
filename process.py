@@ -496,6 +496,9 @@ def main() -> int:
         row = next(r for r in IX.read_rows(IX.DESIGNS_DIR) if r["number"] == row["number"])
         print(f"  done: designs/{row['number']}-{row['name']} ({row['orientation']})"
               + (f"\n  notes: {row['notes']}" if row["notes"] else ""))
+        if has_both(design) and cfg["orientations"].get("split", True):
+            # PrintShrimp holds one file per size, so each orientation becomes its own listing
+            split([row["number"]], IX.DESIGNS_DIR, cfg)
     print(f"\n{len(images) - failed} processed, {failed} failed." if failed else
           f"\n{len(images)} processed. Status is 'processed' in designs/index.csv.")
     return 1 if failed else 0

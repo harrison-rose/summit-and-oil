@@ -309,6 +309,8 @@ generic = [
 # OpenAI paints new sky and foreground (or new sides) around it: one call per design, about £0.07,
 # checked against monthly_budget_gbp and logged with the painting costs. process.py --single skips it.
 both = true
+split = true                       # then split them into two listings, one per orientation (pipeline/split.py):
+                                   # PrintShrimp holds one print file per size, so one listing can't sell both
 feather_px = 40                    # the kept centre fades into the new paint over this many pixels
 portrait_bands = "the blank band at the top and the blank band at the bottom (the transparent areas of the mask)"
 landscape_bands = "the blank band on the left and the blank band on the right (the transparent areas of the mask)"
