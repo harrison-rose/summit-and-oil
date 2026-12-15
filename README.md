@@ -615,3 +615,17 @@ centre exactly as painted: about £0.05 a design, inside the monthly budget.
 - Two extra listing photos: `10-landscape-or-portrait.jpg` and `11-portrait-room.jpg` (or `-landscape-`).
 - `process.py --single` makes one orientation only; `both = false` in `[orientations]` turns it off.
   Existing listings are unchanged.
+
+---
+
+## Cover photo (hands holding the print in front of its source landscape)
+
+```
+.venv\Scripts\python make_cover.py <painting.png> <source-photo.jpg> <cover.jpg>
+```
+
+Picks the landscape or portrait hands template from the painting, finds the frame opening itself, warps the painting in to the inner edge of the wood (no mount, as the prints are sold) and shades it with the template's own light. The hands and frame go on the blurred photo, about half the cover tall with the sleeves on the bottom edge, centred for Etsy's thumbnail crop. Output is 2800×2100.
+
+Options: `--print-corners` (show the detected opening), `--corners x,y,x,y,x,y,x,y` (manual override, template pixels, TL,TR,BR,BL), `--scale 0.5`, `--blur 0.004`, `--focus 0.5,0.5` (which part of the photo stays in view), `--template`.
+
+Templates are in `assets\cover\`. Use only photos you took or that allow commercial use.
