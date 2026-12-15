@@ -497,6 +497,21 @@ The term 'Etsy' is a trademark of Etsy, Inc. This application uses the Etsy API 
 
 ---
 
+## Trying Google's Nano Banana against OpenAI
+
+`compare_painters.py` paints the same photos with OpenAI and with Gemini (Nano Banana) and saves them side by
+side. Gemini gets exactly OpenAI's `[openai_paint]` prompt, style reference, photo size limit and
+landscape/portrait shape (one source, `config.toml`); only `[gemini_paint]` is Gemini's own. The main
+pipeline still uses OpenAI.
+
+1. Create a key at https://aistudio.google.com/apikey and turn on billing for its project (needed for image output).
+2. Put `GEMINI_API_KEY=your-key` on its own line in `.env` in this folder (git-ignored), or set it as a user
+   environment variable like `OPENAI_API_KEY`.
+3. `python -m pip install -r requirements.txt`, then `python compare_painters.py` (first 3 photos in `photos\`).
+   Results: `tmp\compare\<time>\<photo>\comparison.jpg` (all side by side) and `crops.jpg` (same centre crop of each).
+
+Options: `--gemini-models gemini-nano-banana-2.1 gemini-3-pro-image`, `--gemini-size 1K|2K|4K`, `--only gemini`.
+
 ## Settings (`config.toml`)
 
 | Section | What it controls |
