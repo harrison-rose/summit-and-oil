@@ -260,7 +260,7 @@ To post from another device (a laptop or your phone), gather the pins in one pla
 ```
 .venv\Scripts\python export_pins.py
 ```
-It copies both pins of every listed design not exported before into `Downloads\summit-and-oil-pins-YYYY-MM-DD\` and makes a `.zip` of that folder. It also writes a `PINS.md` with each design's pin title, description, board and the live Etsy link for both pins. Drafts are skipped, because a pin must link to a page buyers can open. Exported designs are remembered, so the next run gives only new ones. To export particular designs again, name them (`export_pins.py 014 16`); for every listed design, add `--all`.
+It copies both pins of every design on Etsy (listed or draft) not exported before into `Downloads\summit-and-oil-pins-YYYY-MM-DD\` and makes a `.zip` of that folder. It also writes a `PINS.md` with each design's pin title, description, board and the public Etsy link for both pins. Drafts are included so their pins are ready before you publish. Their link (`etsy.com/listing/<id>`) only opens once the listing is published, so `PINS.md` marks them **DRAFT when exported**: check one is live before you post its pins. Designs not sent to Etsy yet have no link and are skipped. Exported designs are remembered, so the next run gives only new ones. To export particular designs again, name them (`export_pins.py 014 16`); for every design on Etsy, add `--all`.
 
 To skip pins, add `--no-pins`. To remake them, with the video, for existing designs, run `--media 001,012`.
 

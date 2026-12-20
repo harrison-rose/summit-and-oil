@@ -382,7 +382,9 @@ def theme_jobs(theme_id: str, count: int) -> list[dict]:
     for k in range(count):                  # round-robin over the scenes, in a shuffled order
         s = scenes[order[k % len(scenes)]]
         jobs.append({"name": s["name"], "source_type": "prompt", "prompt": s["prompt"], "scene_text": s["prompt"],
-                     "theme": theme_id, "scene": s["name"]})
+                     "theme": theme_id, "scene": s["name"],
+                     # painted as this place, so its listing may name it (like a photo from a theme folder)
+                     "extra": {"location": ", ".join(themes[theme_id].get("places", []))}})
     return jobs
 
 

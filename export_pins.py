@@ -1,16 +1,17 @@
 """Copy Pinterest pins and their text into one folder in Downloads, ready to post from any device.
 
-    python export_pins.py                 listed designs whose pins haven't been exported yet
+    python export_pins.py                 designs on Etsy (listed or draft) whose pins haven't been exported yet
     python export_pins.py 014 16 17       these designs (exported before or not)
-    python export_pins.py --all           every listed design
+    python export_pins.py --all           every design on Etsy
 
 Makes Downloads\\summit-and-oil-pins-YYYY-MM-DD\\ (and a .zip of it) with:
   NNN-name-room.jpg, NNN-name-artwork.jpg   the two pins of each design (1000x1500)
   PINS.md                                    for each design: pin title, description, board and the
-                                             live Etsy link to put on both pins
-Only listed (live) designs are exported, because a pin must link to a page buyers can open; a draft
-named on the command line is skipped with a note. Exported designs are remembered in
-designs\\_pins-exported.json, so the next plain run gives only new ones.
+                                             public Etsy link to put on both pins
+Drafts are exported too, so pins can be ready before you publish: their link (etsy.com/listing/<id>)
+only opens once the listing is published, so PINS.md marks them DRAFT. Designs not sent to Etsy yet
+have no link and are skipped. Exported designs are remembered in designs\\_pins-exported.json, so the
+next plain run gives only new ones.
 """
 from __future__ import annotations
 
@@ -29,6 +30,12 @@ DESIGNS = IX.DESIGNS_DIR
 EXPORTED = DESIGNS / "_pins-exported.json"
 DOWNLOADS = Path.home() / "Downloads"
 LIVE = ("listed", "printshrimp")
+ON_ETSY = LIVE + ("draft",)        # drafts are exported too, marked DRAFT in PINS.md
+
+
+def public_url(row: dict) -> str:
+    """The buyer-facing link. A draft's stored etsy_url is the listing editor, which buyers can't open."""
+    return f"https://www.etsy.com/listing/{row['etsy_listing_id']}"
 
 
 def pin_text(design: Path) -> dict:
@@ -45,8 +52,8 @@ def pin_text(design: Path) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("numbers", nargs="*", help="design numbers (default: listed designs not exported yet)")
-    ap.add_argument("--all", action="store_true", help="every listed design")
+    ap.add_argument("numbers", nargs="*", help="design numbers (default: designs on Etsy not exported yet)")
+    ap.add_argument("--all", action="store_true", help="every design on Etsy (listed or draft)")
     args = ap.parse_args()
 
     rows = {r["number"]: r for r in IX.read_rows(DESIGNS)}
@@ -54,11 +61,11 @@ def main() -> int:
     if args.numbers:
         wanted = [f"{int(n):03d}" for n in args.numbers]
     else:
-        wanted = [n for n, r in sorted(rows.items()) if r["status"] in LIVE and (args.all or n not in done)
+        wanted = [n for n, r in sorted(rows.items()) if r["status"] in ON_ETSY and (args.all or n not in done)
                   and not is_twin(IX.find_design(n, DESIGNS) or DESIGNS)]   # a split-off orientation has no pins
     if not wanted:
-        print("Nothing new to export: every listed design's pins have been exported already.\n"
-              "  Use --all for every listed design, or name designs, e.g. python export_pins.py 014 16")
+        print("Nothing new to export: every design on Etsy has had its pins exported already.\n"
+              "  Use --all for every design on Etsy, or name designs, e.g. python export_pins.py 014 16")
         return 0
 
     out = DOWNLOADS / f"summit-and-oil-pins-{dt.date.today():%Y-%m-%d}"
@@ -69,9 +76,10 @@ def main() -> int:
         if row is None or design is None:
             print(f"  {number}: no such design, skipped")
             continue
-        if row["status"] not in LIVE:
-            print(f"  {number}: is '{row['status']}', not live on Etsy yet, skipped (publish it first)")
+        if row["status"] not in ON_ETSY or not row.get("etsy_listing_id"):
+            print(f"  {number}: is '{row['status']}', not on Etsy yet, skipped (send it to Etsy first)")
             continue
+        draft = row["status"] not in LIVE
         pins = [design / "pinterest" / "pin-room.jpg", design / "pinterest" / "pin-artwork.jpg"]
         if not all(p.exists() for p in pins) or not (design / "pinterest.md").exists():
             print(f"  {number}: pins or pinterest.md missing, skipped (python process.py --media {number})")
@@ -83,13 +91,15 @@ def main() -> int:
             names.append(name)
         t = pin_text(design)
         notes.append(f"## {design.name}\n\n"
-                     f"**Pins:** {names[0]} (room), {names[1]} (artwork close-up)\n\n"
+                     + ("**DRAFT when exported:** check it's published on Etsy before posting; "
+                        "the link won't open until it is.\n\n" if draft else "")
+                     + f"**Pins:** {names[0]} (room), {names[1]} (artwork close-up)\n\n"
                      f"**Board:** {t.get('board', '')}\n\n"
-                     f"**Link (put on both pins):** {row['etsy_url']}\n\n"
+                     f"**Link (put on both pins):** {public_url(row)}\n\n"
                      f"**Title:**\n{t.get('title', '')}\n\n"
                      f"**Description:**\n{t.get('description', '')}\n")
         exported.append(number)
-        print(f"  {number}: {design.name}")
+        print(f"  {number}: {design.name}" + ("  (draft on Etsy)" if draft else ""))
 
     if not exported:
         print("Nothing exported.")
